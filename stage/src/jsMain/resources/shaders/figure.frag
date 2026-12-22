@@ -15,14 +15,14 @@ float folds(vec3 r) {
     vec2 arm = vec2(abs(r.x) - .16, 1.49 - r.y);
     float along = dot(arm, vec2(.678, .735));
     float round = atan(r.z, dot(arm, vec2(-.735, .678)));
-    float much = .22 + 1.0 * exp(-pow((along - .285) / .075, 2.)) + .85 * exp(-pow((along - .495) / .045, 2.)) + .5 * exp(-pow((along - .03) / .06, 2.));
+    float much = .22 + 1.0 * exp(-squared((along - .285) / .075)) + .85 * exp(-squared((along - .495) / .045)) + .5 * exp(-squared((along - .03) / .06));
     float sleeve = ridge(vec2(along * 46. + sin(round * 2.) * 1.3, sin(round) * 2.1 + side * 9.)) * much * .0066;
-    much = .20 + .95 * exp(-pow((r.y - 1.125) / .060, 2.)) + .45 * exp(-pow((r.y - 1.46) / .05, 2.));
+    much = .20 + .95 * exp(-squared((r.y - 1.125) / .060)) + .45 * exp(-squared((r.y - 1.46) / .05));
     float chest = ridge(vec2(r.y * 30. + abs(r.x) * 34., r.x * 7. + r.z * 5.)) * much * .0070;
     return mix(chest, sleeve, smoothstep(.150, .215, abs(r.x)));
   }
   if (vCloth == 1) {
-    float much = .20 + 1.0 * exp(-pow((r.y - .500) / .060, 2.)) + 1.1 * exp(-pow((r.y - .155) / .055, 2.)) + .7 * exp(-pow((r.y - .90) / .05, 2.));
+    float much = .20 + 1.0 * exp(-squared((r.y - .500) / .060)) + 1.1 * exp(-squared((r.y - .155) / .055)) + .7 * exp(-squared((r.y - .90) / .05));
     float round = atan(r.z, r.x - side * .096);
     return ridge(vec2(r.y * 40. + sin(round * 2. + side) * 1.5, sin(round) * 2.0 + side * 5.)) * much * .0085;
   }

@@ -616,8 +616,7 @@ class Director(
         val dt = seconds.coerceAtMost(.1)
         time += dt
         sceneTime += dt
-        val now = sceneTime
-        val ready = later.filter { it.at <= now }
+        val ready = later.filter { it.at <= sceneTime }
         later.removeAll(ready)
         for (one in ready) one.run()
 

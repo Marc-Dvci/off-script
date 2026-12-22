@@ -63,6 +63,12 @@ The report is now the first thing on the staff desk.
 A test that has never failed might be unable to. So two briefs asked for bugs: break the rules in a small way, one at a time, and confirm that a test turns
 red. A light that follows the move. A tie that goes to the wrong player. An hour that vanishes from the report. The tests caught nine out of nine.
 
+## Qodana, on every push
+
+Qodana's first run listed 102 problems. I fixed 25: unused constants, an expression that needed brackets to be read correctly, two comparisons that were one range.
+The other 77 asked for the newest Kotlin syntax for unpacking values, and I set those four rules aside in [`qodana.yaml`](qodana.yaml), with the reason beside them.
+The build now fails on the first new problem.
+
 ## What I kept as it was
 
 Old habits fade each time their situation comes up again, and the method said they faded with time, so I corrected the method. A very patient

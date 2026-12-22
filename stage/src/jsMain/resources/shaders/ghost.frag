@@ -16,7 +16,7 @@ void main() {
   float g = grain(vWorld);
   if (uGone > 0. && g < uGone * 1.25 - .14) discard;
   float keep = smoothstep(uGone * 1.25 - .25, uGone * 1.25, g + .001);
-  float edge = pow(1. - facing, 2.1);
+  float edge = pow(max(1. - facing, 0.), 2.1);
   float chalk = .55 + .75 * g;
   float ember = uGone > 0. ? smoothstep(.16, 0., abs(g - uGone * 1.25 + .06)) * .8 : 0.;
   float light = (edge * 1.15 + .075) * chalk + ember * .4;

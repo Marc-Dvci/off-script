@@ -168,6 +168,20 @@ test('the game runs by its own clock, with sound', async ({ page }) => {
   await expect(page.locator('.page .line.written, .page .line.off').nth(3)).toBeVisible({ timeout: 20_000 })
 })
 
+for (const [computer, sound] of [
+  ['whose sound runs at another rate', 'const Real = AudioContext; window.AudioContext = class extends Real { constructor(options) { super({ sampleRate: 44100, ...options }) } }'],
+  ['without any sound', 'window.AudioContext = class { constructor() { throw new Error("no device") } }'],
+]) {
+  test(`the first key starts the game on a computer ${computer}`, async ({ page }) => {
+    await page.addInitScript(sound)
+    await open(page)
+    await begin(page)
+    await page.keyboard.press('ArrowLeft')
+    await tick(page, 800)
+    expect(await scene(page)).toBe('PLAY')
+  })
+}
+
 test('the game opens without a network after the first visit', async ({ page, context }) => {
   await open(page)
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))

@@ -14,6 +14,12 @@ float distanceAt(vec2 uv) {
   return 2. * .3 * 80. / (80. + .3 - z * (80. - .3));
 }
 
+// One pixel that is not a number would be spread by the glow into a black square. Told by its bits, because some compilers drop isnan.
+vec3 sound(vec3 c) {
+  uvec3 bits = floatBitsToUint(c) & 0x7f800000u;
+  return any(equal(bits, uvec3(0x7f800000u))) ? vec3(0.) : c;
+}
+
 void main() {
   float here = distanceAt(vUv);
   vec2 base = floor(vUv * uHazeSize - 1.5) + .5;
@@ -43,5 +49,5 @@ void main() {
     }
     scene /= weight2;
   }
-  outColour = vec4(scene * exp(-haze * .22) + haze, 1.);
+  outColour = vec4(sound(scene * exp(-haze * .22) + haze), 1.);
 }

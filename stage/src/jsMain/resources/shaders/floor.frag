@@ -63,12 +63,12 @@ void main() {
   // The iris: a thin ring of light that closes round the player's feet as the time to move runs out.
   vec2 q = p.xz - vec2(uRing.x, 0.);
   float radius = length(q);
-  float line = exp(-pow((radius - uRing.y) / .013, 2.)) + .16 * exp(-pow((radius - uRing.y) / .07, 2.));
+  float line = exp(-squared((radius - uRing.y) / .013)) + .16 * exp(-squared((radius - uRing.y) / .07));
   colour += vec3(1., .90, .76) * line * uRing.z;
 
   vec2 uv = gl_FragCoord.xy / uScreen;
   float bump = (scuff - .5) * .010;
-  float fresnel = .055 + .60 * pow(1. - v.y, 5.);
+  float fresnel = .055 + .60 * pow(max(1. - v.y, 0.), 5.);
   vec3 mirrored = texture(uMirror, uv + vec2(bump * .6, bump)).rgb + texture(uMirrorHaze, uv + vec2(bump * .6, bump)).rgb;
   colour += mirrored * fresnel * (1. - .8 * tape) * (.75 + .5 * scuff) * (1. - .55 * min(under, 1.));
 

@@ -25,6 +25,11 @@ uniform vec3 uCool;
 
 const vec3 HAZE = vec3(.0036, .0072, .0160);
 
+// pow() of a negative number is undefined, and some graphics cards take that at its word.
+float squared(float x) {
+  return x * x;
+}
+
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * .1031);
   q += dot(q, q.yzx + 33.33);

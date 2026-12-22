@@ -16,6 +16,6 @@ void main() {
   float shade = softShadow(uBody, vWorld + n * .012, .00012, .0016);
   vec3 colour = lightOn(m, n, vWorld, shade);
   vec3 l = normalize(uSpotFrom - vWorld);
-  colour += uSpotColour * spotAt(vWorld) * shade * vec3(1., .62, .36) * .045 * pow(max(dot(-n, l), 0.), 2.) * strand;
+  colour += uSpotColour * spotAt(vWorld) * shade * vec3(1., .62, .36) * .045 * squared(max(dot(-n, l), 0.)) * strand;
   outColour = vec4(throughHaze(colour, vWorld, .4), 1.);
 }

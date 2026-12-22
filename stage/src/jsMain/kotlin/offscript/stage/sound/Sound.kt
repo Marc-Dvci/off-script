@@ -19,6 +19,7 @@ import kotlin.math.tanh
  */
 class Sound {
     private var context: dynamic = null
+    private var broken = false
     private var dry: dynamic = null
     private var hall: dynamic = null
     private var murmur: dynamic = null
@@ -68,13 +69,19 @@ class Sound {
 
     /** Browsers only allow sound after a key or a click, so the first one calls this. */
     fun wake() {
-        if (context == null) build()
+        // A computer without a sound card still plays the game.
+        if (context == null && !broken) {
+            runCatching { build() }.onFailure {
+                context = null
+                broken = true
+            }
+        }
         if (context != null && context.state == "suspended") context.resume()
     }
 
     private fun build() {
         if (js("!(window.AudioContext || window.webkitAudioContext)").unsafeCast<Boolean>()) return
-        val c = js("new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'})")
+        val c = js("new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive', sampleRate: 48000})")
         context = c
         master = c.createGain()
         master.gain.value = volume
@@ -288,7 +295,7 @@ class Sound {
     }
 
     private companion object {
-        /** Samples a second. The browser fits them to the speakers. */
+        /** Samples a second, asked of the browser too: it fits them to the speakers. */
         const val RATE = 48_000.0
 
         /** The gong: the pitch of each partial, how loud it is, and how fast it dies away. */

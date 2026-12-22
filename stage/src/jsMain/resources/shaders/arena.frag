@@ -11,7 +11,7 @@ void main() {
   if (kind < .5) {
     float lip = smoothstep(.90, 1., vExtra.z) + .35 * smoothstep(.10, .0, vExtra.z);
     colour = uCool * (.05 + .30 * lip) * (.7 + .3 * valueNoise(vec2(vExtra.y * 160., 3.)));
-    float centre = exp(-pow((vExtra.y - .5) * 5., 2.));
+    float centre = exp(-squared((vExtra.y - .5) * 5.));
     colour += uSpotColour * .0016 * centre * (.3 + lip);
   } else if (kind < 1.5) {
     vec2 uv = vec2(vExtra.y, vExtra.z);
