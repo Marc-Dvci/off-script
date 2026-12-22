@@ -15,6 +15,7 @@ import offscript.core.Take
 import offscript.stage.booth.Keeper
 import offscript.stage.booth.Wire
 import offscript.stage.gl.Canvas
+import offscript.stage.gl.Vec3
 import offscript.stage.page.LastPage
 import offscript.stage.page.Page
 import offscript.stage.page.Signature
@@ -80,6 +81,7 @@ class App(
         settle()
         keeper.onChange { settle() }
         wire.listen { if (it == Message.Hello) welcome() }
+        wire.onJoin { welcome() }
         listen()
         house()
     }
@@ -308,6 +310,9 @@ class App(
             }
         }
         hand.draw = { draw() }
+        hand.closeUp = { x: Double, y: Double, z: Double, tx: Double, ty: Double, tz: Double, lens: Double ->
+            director.closeUp = Triple(Vec3(x, y, z), Vec3(tx, ty, tz), lens)
+        }
         hand.scene = { if (last.open) "LAST_PAGE" else director.scene.name }
         hand.scale = { scale }
         hand.waiting = { director.waiting }

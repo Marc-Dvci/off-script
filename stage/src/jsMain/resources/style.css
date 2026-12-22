@@ -36,6 +36,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .line .no { flex: none; width: 3.2ch; color: var(--grey); font-size: .62em; line-height: 3.15; }
 .line .word { position: relative; display: inline-block; transition: width .12s; font-weight: 700; }
 .line .word.sealed { width: 6ch; }
+.line .word.sealed::before { content: "\00a0"; }
 .line .bar { position: absolute; left: 0; right: 0; top: .47em; height: 1.0em; background: var(--ink); transform-origin: right; transition: transform .13s ease-out; }
 .line .word:not(.sealed) .bar { transform: scaleX(0); }
 .line.quick .bar { display: none; }

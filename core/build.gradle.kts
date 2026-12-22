@@ -18,3 +18,12 @@ kotlin {
         }
     }
 }
+
+/** Measures the reader on a public set of real players. The data is not part of this repository. */
+tasks.register<JavaExec>("readPeople") {
+    group = "verification"
+    val tests = kotlin.jvm().compilations["test"]
+    dependsOn(tests.compileTaskProvider)
+    classpath = files(tests.output.allOutputs, tests.runtimeDependencyFiles)
+    mainClass = "offscript.core.PeopleKt"
+}

@@ -34,7 +34,7 @@ private fun queueScreen(wire: Wire) {
     document.title = "Off Script: the queue's screen"
     val page = Page(document.body!!)
     wire.listen(page::hear)
-    wire.send(Message.Hello)
+    wire.onJoin { wire.send(Message.Hello) }
 }
 
 private fun stage(options: URLSearchParams, keeper: Keeper, wire: Wire) {

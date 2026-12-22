@@ -620,6 +620,10 @@ class Director(
             copy.age += dt
             val leaving = copy.age - copy.stays
             val ghost = copy.ghost
+            if (leaving > .6) {
+                over += copy
+                continue
+            }
             if (copy.stays < 9) ghost.power = clamp01(copy.age / .07) * .95
             ghost.gone = clamp01(leaving / .55)
             copy.strike?.let {
@@ -628,7 +632,6 @@ class Director(
                 look.strikes += it
             }
             look.ghosts += ghost
-            if (leaving > .6) over += copy
         }
         for (copy in over) {
             copies -= copy
@@ -641,6 +644,9 @@ class Director(
         val needed = 2 * atan(tan(radians(24.0)) / aspect()) * 180 / PI
         return maxOf(degrees, needed)
     }
+
+    /** A fixed camera for close-ups, instead of the one that follows the show. */
+    var closeUp: Triple<Vec3, Vec3, Double>? = null
 
     private fun moveCamera(dt: Double) {
         shake *= 1 - approach(9.0, dt)
@@ -665,6 +671,11 @@ class Director(
         look.target = Vec3(lookX.value, lookY.value - shake * .02, 0.0)
         look.lens = wideEnough(lens.value)
         look.roll = sin(time * .33) * .004 + sin(time * 47) * shake * .003
+        closeUp?.let { (eye, target, degrees) ->
+            look.eye = eye + Vec3(dancer.x, 0.0, 0.0)
+            look.target = target + Vec3(dancer.x, 0.0, 0.0)
+            look.lens = degrees
+        }
     }
 
     fun draw(scale: Double) {

@@ -47,3 +47,12 @@ for (kind in listOf("Development", "")) {
     val list = tasks.register<ListFiles>("list${kind}Files") { folder = layout.buildDirectory.dir(path) }
     tasks.matching { it.name == "jsBrowser${kind}${if (kind.isEmpty()) "" else "Executable"}Distribution" }.configureEach { finalizedBy(list) }
 }
+
+/** The finished web files, for the booth server to carry. */
+val web: Configuration by configurations.creating { isCanBeResolved = false }
+
+artifacts {
+    add(web.name, layout.buildDirectory.dir("dist/js/productionExecutable")) {
+        builtBy("jsBrowserDistribution", "listFiles")
+    }
+}

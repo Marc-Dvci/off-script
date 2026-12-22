@@ -35,7 +35,7 @@ void main() {
   vec3 c = scene + bloom * .115;
   // A soft shade round the letters keeps them readable in front of the beam.
   float shade = max(textureLod(uWords, vUv, 3.5).a, textureLod(uWords, vUv, 5.).a * 1.3);
-  c *= 1. - .80 * clamp(shade * 2.6, 0., 1.) * min(uWordLight, 1.);
+  c = mix(c, min(c * .30, vec3(.085)), clamp(shade * 2.4, 0., .96) * min(uWordLight, 1.));
   c += (pow(words.rgb, vec3(2.2)) * words.a * 1.75 + shafts * .85) * uWordTint * uWordLight;
   c += uFlash * vec3(1., .93, .82);
   c *= uExposure * (1. - r2 * .95);

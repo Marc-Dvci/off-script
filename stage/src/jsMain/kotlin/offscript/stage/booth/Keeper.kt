@@ -24,6 +24,9 @@ interface Wire {
     fun send(message: Message)
 
     fun listen(hear: (Message) -> Unit)
+
+    /** Runs when messages can arrive, and again after every break in the line. */
+    fun onJoin(run: () -> Unit)
 }
 
 /** Everything in this browser: the board in its storage, the screens joined by a broadcast channel. No network needed. */
@@ -70,6 +73,8 @@ class BrowserWire : Wire {
         if (channel == null) return
         channel.addEventListener("message") { event: dynamic -> Message.decode(event.data as String)?.let(hear) }
     }
+
+    override fun onJoin(run: () -> Unit) = run()
 }
 
 /** The booth server keeps the ledger in a file and passes messages on, so the two screens can be two computers. */
@@ -111,6 +116,11 @@ class BoothWire(private val events: dynamic) : Wire {
             val text = event.data as String
             if (text.substringBefore(' ') != self) Message.decode(text.substringAfter(' '))?.let(hear)
         }
+    }
+
+    override fun onJoin(run: () -> Unit) {
+        if (events.readyState == 1) run()
+        events.addEventListener("open") { _: dynamic -> run() }
     }
 }
 

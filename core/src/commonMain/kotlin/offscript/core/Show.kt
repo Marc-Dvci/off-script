@@ -87,16 +87,16 @@ class Show(val seed: Int, val rules: Rules = Rules()) {
     fun advance(to: Int): List<Beat> {
         val ended = mutableListOf<Beat>()
         while (running && to >= now) {
+            if (cue.opensAt >= actEnd()) {
+                if (to < actEnd()) break
+                closeAct()
+                break
+            }
             val waiting = queued
             if (waiting != null && to >= cue.opensAt) {
                 queued = null
                 ended += finish(waiting, cue.opensAt)
                 continue
-            }
-            if (cue.opensAt >= actEnd()) {
-                if (to < actEnd()) break
-                closeAct()
-                break
             }
             if (cue.closesAt <= to) {
                 ended += finish(null, cue.closesAt)

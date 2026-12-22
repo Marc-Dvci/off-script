@@ -109,7 +109,7 @@ class Coat {
         }
         for (bone in LEGS) {
             val thigh = bone == Bone.THIGH_L || bone == Bone.THIGH_R
-            outside(joints.frames[bone.ordinal], if (thigh) Build.THIGH else Build.SHIN, if (thigh) .092 else .066)
+            outside(joints.frames[bone.ordinal], if (thigh) Build.THIGH else Build.SHIN, if (thigh) .092 else .066, pelvis.back)
         }
         outsideHips(pelvis)
     }
@@ -134,8 +134,8 @@ class Coat {
         now[b + 2] -= dz * pull
     }
 
-    /** Pushes the cloth out of a leg. */
-    private fun outside(bone: Frame, length: Double, radius: Double) {
+    /** Pushes the cloth out of a leg, and keeps the back of the coat from slipping between the legs. */
+    private fun outside(bone: Frame, length: Double, radius: Double, back: Vec3) {
         val a = bone.origin
         val u = bone.up
         for (i in 0 until count) {
@@ -149,6 +149,11 @@ class Coat {
             val gy = y - u.y * along
             val gz = z - u.z * along
             val far = gx * gx + gy * gy + gz * gz
+            if (rest[i].z > 0 && far < radius * radius * 2.6 && gx * back.x + gy * back.y + gz * back.z < radius * .4) {
+                now[o] += back.x * NUDGE
+                now[o + 1] += back.y * NUDGE
+                now[o + 2] += back.z * NUDGE
+            }
             if (far >= radius * radius) continue
             val push = radius / sqrt(maxOf(far, 1e-10)) - 1
             now[o] += gx * push
@@ -232,7 +237,8 @@ class Coat {
         private const val DRAG = 3.4
 
         /** How firmly the wool goes back to its cut. */
-        private const val STIFF = 26.0
+        private const val STIFF = 44.0
+        private const val NUDGE = .0016
         private const val GRAVITY = 9.8
         private val LEGS = listOf(Bone.THIGH_L, Bone.THIGH_R, Bone.SHIN_L, Bone.SHIN_R)
     }
