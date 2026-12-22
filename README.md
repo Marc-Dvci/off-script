@@ -66,7 +66,9 @@ The run ends on your own page: every line, every correction, the score, and a ha
 
 ## Run it
 
-In a browser, with JDK 17 or newer installed:
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Marc-Dvci/off-script?quickstart=1)
+
+Codespaces builds the booth and opens it in your browser. On your own computer, with JDK 17 or newer installed:
 
 ```
 ./gradlew :booth:run

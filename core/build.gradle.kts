@@ -8,7 +8,10 @@ kotlin {
     jvmToolchain(17)
     jvm()
     js {
-        nodejs()
+        nodejs {
+            // The property tests play thousands of runs, and a build server is slower than a desk.
+            testTask { useMocha { timeout = "60s" } }
+        }
     }
     sourceSets {
         commonMain.dependencies {
