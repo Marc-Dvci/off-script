@@ -90,7 +90,7 @@ class Journal(private val folder: Path) : AutoCloseable {
         val next = ledger.after(order)
         when (order) {
             // What is removed must be gone from the disk too, so these write a new full copy.
-            is Order.Remove, is Order.Clear, Order.ForgetContacts -> {
+            is Order.Remove, is Order.Clear, is Order.ForgetContacts -> {
                 write(next, number + 1)
                 folder.listDirectoryEntries("$ASIDE*").forEach { Files.delete(it) }
             }

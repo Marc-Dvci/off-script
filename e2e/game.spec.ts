@@ -7,6 +7,7 @@ test('a run goes from the title to the board and back to the title', async ({ pa
   await finish(page)
   const score = (await page.locator('.last .total').textContent())!.replace(/\D+$/, '')
   await expect(page.locator('.last .verdict')).toHaveText(/The machine wrote \d+ of your \d+ moves\. Luck would write \d+\./)
+  await expect(page.locator('.last .rule')).toHaveText('Points come only from moves it did not write.')
   await page.keyboard.type('MRC')
   await page.keyboard.press('Enter')
   await expect(page.locator('.last .ask')).toHaveText('MRC, you are 1st today.')

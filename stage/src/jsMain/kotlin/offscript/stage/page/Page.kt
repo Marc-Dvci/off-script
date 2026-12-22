@@ -15,6 +15,7 @@ import org.w3c.dom.HTMLElement
 class Page(parent: Element) {
     private val root = parent.add("section", "page") { setAttribute("aria-label", "The script") }
     private val act: HTMLElement
+    private val points: HTMLElement
     private val roll: HTMLElement
     private val written: HTMLElement
     private val off: HTMLElement
@@ -26,6 +27,7 @@ class Page(parent: Element) {
     init {
         val folio = root.add("header", "folio")
         folio.add("span", "name", "OFF SCRIPT")
+        points = folio.add("span", "points")
         act = folio.add("span", "act")
         roll = root.add("div", "sheet").add("div", "roll")
         cast = root.add("div", "cast")
@@ -105,6 +107,8 @@ class Page(parent: Element) {
     private fun count() {
         written.textContent = beats.count { it.written }.toString()
         off.textContent = beats.count { it.offScript }.toString()
+        val best = shown?.let { it.board.leader(it.day) }
+        points.textContent = beats.sumOf { it.points }.grouped() + " points" + best?.let { ", ${it.score.grouped()} to beat" }.orEmpty()
     }
 
     private fun interval(summary: Summary) {
@@ -139,6 +143,7 @@ class Page(parent: Element) {
 
     private fun house(message: Message.House) {
         state("house")
+        points.textContent = ""
         act.textContent = message.event
         shown = message
         fillBoard()

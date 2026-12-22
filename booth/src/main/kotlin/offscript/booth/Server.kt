@@ -2,6 +2,7 @@ package offscript.booth
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import offscript.core.Credit
 import offscript.core.Ledger
 import offscript.core.Message
 import offscript.core.Order
@@ -102,12 +103,15 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
             if (after != before) send("event: ledger\ndata: changed\n\n")
             when {
                 !saved && after == before -> 507 to "Could not save"
-                order is Order.Sign && order.credit !in after.board.credits -> 422 to "This run does not check out"
+                order is Order.Sign && !after.settled(order.credit) -> 422 to "This run does not check out"
                 else -> 200 to "ok"
             }.also { if (id.isNotEmpty() && it.first != 507) answers[id] = it }
         }
         reply(exchange, answer.first, answer.second)
     }
+
+    /** True when the run is on the board, or was taken off it by staff. */
+    private fun Ledger.settled(run: Credit) = run.id in removed || board.withoutContacts().credits.any { it == run.copy(contact = null) }
 
     private fun say(exchange: HttpExchange) {
         val message = body(exchange)?.let { Message.decode(it) } ?: return reply(exchange, 400, "Not a message")

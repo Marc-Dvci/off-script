@@ -35,7 +35,7 @@ class Desk(parent: Element, private val keeper: Keeper, private val today: () ->
             add("button", text = "Download as a spreadsheet (CSV)") { onclick = { download() } }
             add("button", text = "Forget all contacts") {
                 onclick = {
-                    keeper.give(Order.ForgetContacts)
+                    keeper.give(Order.ForgetContacts(Date.now().toLong()))
                     textContent = "Contacts forgotten"
                 }
             }

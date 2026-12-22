@@ -72,9 +72,27 @@ class LedgerTest {
     @Test
     fun forgetting_contacts_keeps_the_scores() {
         val before = ledger(credit("AAA", 1, contact = "a@example.com"), credit("BBB", 2))
-        val after = before.after(Order.ForgetContacts)
+        val after = before.after(Order.ForgetContacts())
         assertFalse("example.com" in Ledger.encode(after))
         assertEquals(before.board.credits.map { it.score }, after.board.credits.map { it.score })
+    }
+
+    /** A screen that was cut off can send its orders late, after staff have decided. */
+    @Test
+    fun a_run_that_staff_removed_stays_away_when_it_arrives_again() {
+        val run = credit("AAA", 1)
+        assertEquals(emptyList(), ledger(run).after(Order.Remove(run.id)).after(Order.Sign(run)).board.credits)
+        assertEquals(emptyList(), Ledger().after(Order.Remove(run.id)).after(Order.Sign(run)).board.credits)
+        assertEquals(emptyList(), ledger(run).after(Order.Clear(day)).after(Order.Sign(run)).board.credits)
+    }
+
+    @Test
+    fun a_contact_left_before_staff_forgot_them_all_is_not_kept_when_it_arrives_later() {
+        val forgotten = Ledger().after(Order.ForgetContacts(at = 100))
+        val early = forgotten.after(Order.Sign(credit("AAA", 1, at = 99, contact = "a@example.com")))
+        assertEquals(listOf<String?>(null), early.board.credits.map { it.contact })
+        val later = forgotten.after(Order.Sign(credit("BBB", 2, at = 101, contact = "b@example.com")))
+        assertEquals(listOf<String?>("b@example.com"), later.board.credits.map { it.contact })
     }
 
     @Test
@@ -101,7 +119,7 @@ class LedgerTest {
         val now = ledger(credit("AAA", 1)).after(Order.Change(Settings(event = "Summer Finals", volume = 30)))
         assertEquals(now, Ledger.decode(Ledger.encode(now)))
         val orders = listOf(
-            Order.Sign(credit("AAA", 1)), Order.Remove("x"), Order.ToBeat(null), Order.Clear(day), Order.ForgetContacts, Order.Change(Settings()),
+            Order.Sign(credit("AAA", 1)), Order.Remove("x"), Order.ToBeat(null), Order.Clear(day), Order.ForgetContacts(5), Order.Change(Settings()),
         )
         for (order in orders) assertEquals(order, Ledger.decodeOrder(Ledger.encode(order)))
         assertNull(Ledger.decode("{\"board\":"))

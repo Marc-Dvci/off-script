@@ -22,6 +22,7 @@ import offscript.stage.gl.clamp01
 import offscript.stage.gl.mix
 import offscript.stage.gl.radians
 import offscript.stage.gl.smooth
+import offscript.stage.page.grouped
 import offscript.stage.sound.Sound
 import kotlin.math.PI
 import kotlin.math.abs
@@ -212,7 +213,7 @@ class Director(
 
     private fun drawTitle() {
         val best = leader
-        val note = if (best == null) "45 seconds. Three keys. Be hard to read." else "To beat: ${best.name}, ${best.score}"
+        val note = if (best == null) "45 seconds. Three keys. Be hard to read." else "To beat: ${best.name}, ${best.score.grouped()}"
         lettering.title(clamp01((title - .9) / .55), if (touch) "Tap the stage to play" else "Press \u2190 \u2193 \u2192 to play", note)
     }
 

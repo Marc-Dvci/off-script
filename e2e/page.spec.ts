@@ -38,6 +38,7 @@ test('a wrong line is corrected in red, and the counts follow', async ({ page })
   expect(off).toBeGreaterThan(0)
   await expect(page.locator('.page:not(.last) .line.off').first().locator('svg.red path').first()).toBeAttached()
   const [left, right] = await page.locator('.tally b').allTextContents()
+  await expect(page.locator('.page:not(.last) .points')).toHaveText(/^[\d,]+ points$/)
   // Old lines leave the page, so the counts can only be higher.
   expect(Number(left)).toBeGreaterThanOrEqual(written)
   expect(Number(right)).toBeGreaterThanOrEqual(off)

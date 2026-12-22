@@ -28,7 +28,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 
 /* ---- the page ---- */
 .page { position: absolute; inset: 0; background: #fff; color: var(--ink); overflow: hidden; container-type: size; }
-.folio { position: absolute; left: 7cqw; right: 7cqw; top: 3.2cqh; display: flex; justify-content: space-between; font-size: min(2.6cqw, 3.4cqh); z-index: 2; }
+.folio { position: absolute; left: 7cqw; right: 7cqw; top: 3.2cqh; display: flex; justify-content: space-between; font-size: min(2.6cqw, 3.4cqh); white-space: nowrap; z-index: 2; }
 .folio .name { font-weight: 700; }
 .sheet { position: absolute; left: 0; right: 0; top: 9.5cqh; bottom: 19cqh; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 14%); mask: linear-gradient(transparent, #000 14%); }
 .roll { padding: 5cqh 5cqw 0 5cqw; font-size: min(3.9cqw, 7.4cqh); transition: transform .22s cubic-bezier(.2, .9, .3, 1); will-change: transform; }
@@ -92,6 +92,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .last .result { display: flex; flex-direction: column; justify-content: center; padding: 3cqh 5cqw 3cqh 3cqw; font-size: min(1.6cqw, 2.75cqh); line-height: 1.4; }
 .last .result .total { font-size: min(8.4cqw, 15cqh); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
 .last .result .total span { font-size: .22em; font-weight: 400; letter-spacing: 0; margin-left: .7em; }
+.last .rule { margin-top: .5em; color: var(--grey); }
 .last .verdict { margin-top: .9em; font-weight: 700; }
 .last .habit { margin-top: .5em; font-style: italic; }
 .last .sign { margin-top: 1.7em; }

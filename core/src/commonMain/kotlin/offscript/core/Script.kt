@@ -14,6 +14,7 @@ object Script {
     const val WAITED = "The player waits. The light does not."
     const val WALKED_OUT = "Exit the player, without a word."
     const val CURTAIN = "Curtain."
+    const val POINTS = "Points come only from moves it did not write."
 
     /**
      * The words around the hidden mark, chosen by position alone. They are on show before the player moves, so nothing

@@ -68,6 +68,7 @@ class LastPage(
             }
             add("div", "result") {
                 add("p", "total", sum.score.grouped()) { add("span", text = "points") }
+                add("p", "rule", Script.POINTS)
                 add("p", "verdict", Script.verdict(sum))
                 add("p", "habit", Script.describe(sum.habit))
                 add("div", "sign")

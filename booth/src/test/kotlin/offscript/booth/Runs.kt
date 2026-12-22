@@ -18,6 +18,6 @@ object Runs {
         }
         val sum = Summary.of(show.beats)
         val habit = Script.describe(sum.habit)
-        return Credit("$name-$seed", name, sum.score, sum.moves, sum.written, habit, "2027-03-09", seed.toLong(), Take.of(show).encode(), contact)
+        return Credit("run-$seed", name, sum.score, sum.moves, sum.written, habit, "2027-03-09", seed.toLong(), Take.of(show).encode(), contact)
     }
 }

@@ -67,7 +67,7 @@ class JournalTest {
         val before = journal {
             it.give(Order.Sign(Runs.credit("AAA", 1)))
             it.give(Order.Sign(Runs.credit("BBB", 2)))
-            it.give(Order.ToBeat("AAA-1"))
+            it.give(Order.ToBeat("run-1"))
             it.give(Order.Change(Settings(event = "Finals")))
         }
         assertEquals(before, journal { it.ledger })
@@ -87,7 +87,7 @@ class JournalTest {
         journal {
             it.give(Order.Sign(Runs.credit("AAA", 1, contact = "fan@example.com")))
             val old = orders.readText()
-            it.give(Order.ForgetContacts)
+            it.give(Order.ForgetContacts())
             orders.writeText(old)
         }
         journal { assertFalse("fan@example.com" in Ledger.encode(it.ledger)) }
@@ -101,7 +101,7 @@ class JournalTest {
         journal {
             it.give(Order.Sign(Runs.credit("AAA", 1, contact = "fan@example.com")))
             assertContains(onDisk(), "fan@example.com")
-            it.give(Order.ForgetContacts)
+            it.give(Order.ForgetContacts())
             assertFalse("fan@example.com" in onDisk())
         }
         assertEquals(listOf("AAA"), names())
@@ -111,7 +111,7 @@ class JournalTest {
     fun a_removed_player_is_gone_from_the_disk() {
         journal {
             it.give(Order.Sign(Runs.credit("AAA", 1)))
-            it.give(Order.Remove("AAA-1"))
+            it.give(Order.Remove("run-1"))
         }
         assertFalse("AAA" in onDisk())
     }
@@ -135,7 +135,7 @@ class JournalTest {
             it.give(Order.Sign(Runs.credit("AAA", 1)))
             orders.deleteExisting()
             orders.resolve("in the way").createDirectories()
-            assertFailsWith<IOException> { it.give(Order.Remove("AAA-1")) }
+            assertFailsWith<IOException> { it.give(Order.Remove("run-1")) }
             orders.resolve("in the way").deleteExisting()
             orders.deleteExisting()
             it.give(Order.Sign(Runs.credit("BBB", 2)))

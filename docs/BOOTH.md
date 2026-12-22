@@ -32,6 +32,7 @@ Start with `java -jar off-script-booth.jar --lan`. The address to open on the ot
 | What happens | What the game does |
 |---|---|
 | Nobody plays | The performer dances the best run of the day, and the queue's screen shows the board |
+| Somebody plays | The queue's screen shows the script, the score so far and the score to beat |
 | A player presses a key | The rule appears for two seconds, then act one begins |
 | A player stops | The light finds them. After three times, the stage resets |
 | A player does not sign | The stage resets after 25 seconds |
@@ -46,10 +47,10 @@ Open `http://localhost:8099/?view=staff` on the booth's computer.
 
 - **Today** says how the day is going: players in each hour, the machine against luck, the hardest and the easiest player to read, the most common habit.
 - **Make it the run to beat** puts a run on the title screen and has the stage perform it between players. Invite a Cloud9 player to record one in the morning.
-- **Remove** takes a name off the board.
+- **Remove** takes a name off the board for good.
 - **Download as a spreadsheet** gives one row per run: day, name, score, moves, habit and contact.
 - **Ask players for an email** adds a last step after the signature.
-- **Forget all contacts** erases them from the computer once you have the file.
+- **Forget all contacts** erases them from the computer once you have the file. One that arrives late, from a screen that was cut off, is erased on arrival.
 - **Clear today's board** starts again.
 
 ## A script to take home
@@ -58,4 +59,4 @@ The last page has **Print my script**. With `--kiosk-printing` added to the Chro
 
 ## Leave it running
 
-`http://localhost:8099/?understudy=1` plays, signs and starts again by itself. It is a good way to test a computer the night before.
+`http://localhost:8099/?understudy=1` plays, signs and starts again by itself. It is a good way to test a computer the night before, because the board starts empty every day.

@@ -47,6 +47,9 @@ list. The player's window and the staff's window each held their own copy of tha
 Each order now has a place of its own, and a test signs a run and changes a setting while the server cannot be reached, closes both windows, and expects both
 to arrive.
 
+Two others had the same root: an order that arrives late can undo what staff decided in the meantime. So the board itself now remembers which runs were taken
+off and when contacts were forgotten, and a latecomer changes neither.
+
 ## A module from one page of rules
 
 The events team wants to know how the day went. I wrote the rules on one page: what counts as a player, how to treat an hour with nobody in it, who wins
@@ -71,10 +74,9 @@ The build now fails on the first new problem.
 
 ## What I kept as it was
 
-Old habits fade each time their situation comes up again, and the method said they faded with time, so I corrected the method. A very patient
-spectator could work out the machine's next guess from the moves already played, by doing its arithmetic in their head within the third of a second
-before the next jump. And when several computers change the board while the network between them is down, the order in which they come back decides.
-A booth has one computer.
+Old habits fade each time their situation comes up again, and the method said they faded with time, so I corrected the method. The code is
+public, so a program that follows a run could work out the machine's next guess from the moves already played. The screens never show it, and the player has a
+third of a second.
 
 ## What worked
 

@@ -191,6 +191,7 @@ class PropertyTest {
         repeat(CASES) { case ->
             var ledger = Ledger()
             val present = mutableSetOf<String>()
+            val gone = mutableSetOf<String>()
             repeat(8) {
                 val chosen = credits[dice.nextInt(credits.size)]
                 val order = when (dice.nextInt(8)) {
@@ -199,13 +200,20 @@ class PropertyTest {
                     3 -> Order.Remove(chosen.id)
                     4 -> Order.Clear(chosen.day)
                     5 -> Order.ToBeat(if (dice.nextInt(2) == 0) null else chosen.id)
-                    6 -> Order.ForgetContacts
+                    6 -> Order.ForgetContacts(dice.nextInt(10).toLong())
                     else -> Order.Change(Settings(event = "event${dice.nextInt(10)}", volume = dice.nextInt(101)))
                 }
                 when (order) {
-                    is Order.Sign -> if (order.credit.score == chosen.score) present += chosen.id
-                    is Order.Remove -> present -= order.id
-                    is Order.Clear -> present.removeAll(credits.filter { it.day == order.day }.map { it.id }.toSet())
+                    is Order.Sign -> if (order.credit.score == chosen.score && chosen.id !in gone) present += chosen.id
+                    is Order.Remove -> {
+                        present -= order.id
+                        gone += order.id
+                    }
+                    is Order.Clear -> {
+                        val that = credits.filter { it.day == order.day && it.id in present }.map { it.id }.toSet()
+                        present -= that
+                        gone += that
+                    }
                     else -> Unit
                 }
                 ledger = ledger.after(order)

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Marc-Dvci/off-script/actions/workflows/ci.yml/badge.svg)](https://github.com/Marc-Dvci/off-script/actions/workflows/ci.yml)
 [![Qodana](https://github.com/Marc-Dvci/off-script/actions/workflows/qodana.yml/badge.svg)](https://github.com/Marc-Dvci/off-script/actions/workflows/qodana.yml)
-![160 tests](https://img.shields.io/badge/tests-160-101114)
+![162 tests](https://img.shields.io/badge/tests-162-101114)
 ![Rules: 99% of lines covered](https://img.shields.io/badge/rules_covered-99%25-101114)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-101114)](LICENSE)
 
@@ -17,7 +17,7 @@ I peaked Grandmaster in League of Legends solo queue as a Nautilus one-trick. If
 | Category | 3, Event Mini Game |
 | Controls | Three keys, three arcade buttons, a gamepad or a finger |
 | Built with | Kotlin Multiplatform 2.5, Junie and Qodana: one set of rules, compiled for the browser and for the booth server |
-| Measured | The machine wrote 42% of the moves of 124 people it had never seen. Luck writes 33% |
+| Measured | The machine wrote 42% of the moves of 124 people playing rock, paper, scissors. Luck writes 33% |
 | Runs | In a browser, or offline at a booth from one 3 MB file |
 
 [See it](#see-it) · [Run it](#run-it) · [How it reads you](#how-it-reads-you) · [JetBrains tools](#jetbrains-tools) · [At a booth](#at-a-booth) · [Evidence](#evidence)
@@ -38,7 +38,7 @@ You stand on a dark stage with three marks. Press left, middle or right. The lig
 
 ![A few moves of act one. The performer leaps from mark to mark, the light lands on pale copies of them, and the page beside it types and corrects itself.](docs/play.gif)
 
-The other screen faces the queue. Before each move, the machine types where you will go and covers the word with a black bar. The bar lifts when you press the key. If the machine was wrong, a red pencil corrects it.
+The other screen faces the queue. Before each move, the machine types where you will go and covers the word with a black bar. The bar lifts when you press the key. If the machine was wrong, a red pencil corrects it, and the score so far moves towards the score to beat.
 
 ### The twist
 
@@ -137,12 +137,13 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 | A made-up score is refused | [`ServerTest`](booth/src/test/kotlin/offscript/booth/ServerTest.kt) `a_made_up_score_is_refused` |
 | The board survives a hard stop | [`JournalTest`](booth/src/test/kotlin/offscript/booth/JournalTest.kt) `the_board_is_there_after_the_program_was_killed` |
 | A run signed while the server is away still reaches the board | [`booth.spec.ts`](e2e/booth.spec.ts) `a run signed while the server is away reaches the board, even if the window is closed first` |
+| A name or an email that staff removed never comes back | [`LedgerTest`](core/src/commonTest/kotlin/offscript/core/LedgerTest.kt) `a_run_that_staff_removed_stays_away_when_it_arrives_again`, `a_contact_left_before_staff_forgot_them_all_is_not_kept_when_it_arrives_later` |
 | Nothing of one player is left for the next | [`game.spec.ts`](e2e/game.spec.ts) |
 | A luck player is almost never told a habit | [`HabitTest`](core/src/commonTest/kotlin/offscript/core/HabitTest.kt) `a_player_who_chooses_by_luck_is_almost_never_accused` |
-| It keeps going: 88 runs in a row with nobody at the keys, memory steady under 6 MB | [`soak.mjs`](e2e/soak.mjs) |
+| It keeps going: 88 runs in a row with nobody at the keys, the page's memory steady under 6 MB | [`soak.mjs`](e2e/soak.mjs) |
 | It opens without a network after the first visit | [`game.spec.ts`](e2e/game.spec.ts) |
 
-160 tests: 96 on the rules, each run on the JVM and in JavaScript, 26 on the booth server, and 38 in a browser with real key presses. Eight of them play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
+162 tests: 98 on the rules, each run on the JVM and in JavaScript, 26 on the booth server, and 38 in a browser with real key presses. Eight of them play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
 
 ```
 ./gradlew check                                   # style, rules on both platforms, coverage floor, booth server
