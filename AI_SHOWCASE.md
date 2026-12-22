@@ -65,10 +65,10 @@ red. A light that follows the move. A tie that goes to the wrong player. An hour
 
 ## What I kept as it was
 
-Old habits fade each time their situation comes up again, and the method said they faded with
-time, so I corrected the method. A very patient spectator could work out the machine's next guess from the moves already played, by doing its arithmetic in their head, within
-the third of a second before the next jump. And
-when several computers change the board while the network between them is down, the order in which they come back decides. A booth has one computer.
+Old habits fade each time their situation comes up again, and the method said they faded with time, so I corrected the method. A very patient
+spectator could work out the machine's next guess from the moves already played, by doing its arithmetic in their head within the third of a second
+before the next jump. And when several computers change the board while the network between them is down, the order in which they come back decides.
+A booth has one computer.
 
 ## What worked
 
