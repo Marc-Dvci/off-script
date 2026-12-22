@@ -1,0 +1,146 @@
+# Off Script: a booth game that reads your next move
+
+**A 45-second arcade game for the Cloud9 booth. A machine learns your habits and writes your next move before you make it. Go off script.**
+
+![Both screens of the game. On the dark stage a performer leaps to the right while a spotlight lands on a pale copy of them in the middle, crossed out in red. On the white page beside it, the machine's lines are typed out, and the wrong ones are corrected in red pencil.](docs/both-screens.jpg)
+
+I peaked Grandmaster in League of Legends solo queue, where a player who can be read gets punished for it. This game trains that skill in under a minute.
+
+| | |
+|---|---|
+| Category | 3, Event Mini Game |
+| Controls | Three keys, three arcade buttons, a gamepad or a finger |
+| Built with | Kotlin Multiplatform 2.5: one set of rules, compiled for the browser and for the booth server |
+| Measured | The machine wrote 42% of the moves of 124 people it had never seen. Luck writes 33% |
+| Runs | In a browser, or offline at a booth from one 3 MB file |
+
+[See it](#see-it) · [Run it](#run-it) · [How it reads you](#how-it-reads-you) · [At a booth](#at-a-booth) · [Evidence](#evidence)
+
+## For judges
+
+| Criterion | Where to look |
+|---|---|
+| Technological implementation | One Kotlin core for two platforms ([`core`](core/src/commonMain/kotlin/offscript/core)), a WebGL 2 renderer written for this game ([`Renderer.kt`](stage/src/jsMain/kotlin/offscript/stage/scene/Renderer.kt), [`haze.frag`](stage/src/jsMain/resources/shaders/haze.frag)), a server that replays every run ([`booth`](booth/src/main/kotlin/offscript/booth)) |
+| Design | A complete loop from title to board in about 70 seconds, two screens with two jobs, a page to take home |
+| Potential impact | [Set up a booth](docs/BOOTH.md): offline, a clean reset between players, the day's board, an export for the events team |
+| Quality of the idea | The light pretends to be bad at its job, and the queue knows before the player does ([the twist](#the-twist)) |
+| Presentation | [See it](#see-it), or open the game with `?view=both` to watch both screens at once |
+
+## See it
+
+You stand on a dark stage with three marks. Press left, middle or right. The light lands at the same moment, and it must not land on you.
+
+![A few moves of act one. The performer leaps from mark to mark, the light lands on pale copies of them, and the page beside it types and corrects itself.](docs/play.gif)
+
+The other screen faces the queue. Before each move, the machine types where you will go and covers the word with a black bar. The bar lifts when you press the key. If the machine was wrong, a red pencil corrects it.
+
+### The twist
+
+Andre Agassi could read Boris Becker's serve from the way Becker stuck out his tongue. [He said](https://nowiknow.com/how-to-lick-a-killer-serve/) the hardest part was "not letting him know that I knew this".
+
+The machine does the same. In act one, whenever it is sure of your next move, it points the light somewhere else. You feel quick. The queue sees "Knew it. Say nothing." in the margin.
+
+Then the light goes out, and every leap you made hangs in the air at once. The ones the machine wrote are bright.
+
+![The interval. All the player's leaps from act one appear together as pale figures under the words: It wrote 15 of your 34 moves.](docs/interval.gif)
+
+In act two it stops pretending and goes first.
+
+![Act two. The machine wrote RIGHT, and the light and a pale copy are already there while the performer is still in the air.](docs/act-two.jpg)
+
+### Your script
+
+The run ends on your own page: every line, every correction, the score, and a habit if there is one. Sign it with three letters, and print it if you like.
+
+![The last page of a run with its red corrections, the score and the letters being chosen.](docs/sign.gif)
+
+## Run it
+
+In a browser, with JDK 17 or newer installed:
+
+```
+./gradlew :booth:run
+```
+
+On Windows, use `gradlew.bat :booth:run`. The game opens at `http://localhost:8099`. The first build downloads its tools and takes a few minutes.
+
+| Open | To see |
+|---|---|
+| `/?view=both` | Both screens in one window, the quickest way to understand the game |
+| `/` | The player's screen |
+| `/?view=page` | The queue's screen, for a second monitor |
+| `/?view=staff` | The staff desk |
+
+Keys: `←` `↓` `→` or `A` `S` `D` to move, `F` for full screen, `M` for sound.
+
+## How it reads you
+
+The machine starts every run knowing nothing about you. After each move, nine small observers update what they have seen: what you do after LEFT, after two moves in a row, after being caught, the last time this sequence came up, and so on. Each one gives the three marks a chance. The machine multiplies their opinions, and the observers that have been right about you count for more. Text compressors use the same method to guess the next letter. The idea of a machine that plays against human habits goes back to Claude Shannon and David Hagelbarger at Bell Labs in the 1950s.
+
+One reading takes a few millionths of a second, on the player's own computer. [The method](docs/METHOD.md) has the details and the measurements.
+
+Points come only from moves the machine did not write, so being quick helps and being quick in a pattern does not. Act two counts double.
+
+At the end you are told a habit only when luck does not explain it. Of 1,000 players who choose by luck, at most 50 are told one.
+
+## How it is built
+
+![Diagram. The core module holds the reader, the show, the replay and the ledger in common Kotlin. It compiles to Kotlin/JS for the stage in the browser and to Kotlin/JVM for the booth server. The two exchange messages.](docs/architecture.png)
+
+| JetBrains technology | What it does here |
+|---|---|
+| Kotlin Multiplatform | The rules exist once. The browser plays a run, the server plays it again, and both get the same score to the last bit |
+| Kotlin/JS | The whole game in the browser: renderer, animation, cloth, sound, pages |
+| Kotlin/JVM | The booth server, on the JDK alone |
+| kotlinx.serialization | Every message between the screens and every line on the disk is a typed Kotlin object |
+| Kover | Coverage of the rules, with a floor that fails the build |
+
+Everything on the stage is original and made in code when the page opens. The performer is sculpted from simple solids and wrapped in a skin of triangles ([`Sculpt.kt`](stage/src/jsMain/kotlin/offscript/stage/body/Sculpt.kt)). The coat is a cloth simulation ([`Coat.kt`](stage/src/jsMain/kotlin/offscript/stage/body/Coat.kt)). The light is added up along each line of sight through the haze, with the performer's shadow in it. The drums, the crowd and the applause are worked out from noise and sine waves ([`Sound.kt`](stage/src/jsMain/kotlin/offscript/stage/sound/Sound.kt)).
+
+## At a booth
+
+One file runs the booth: `java -jar off-script-booth.jar`. It needs no network and no installation beyond Java.
+
+- **The queue stays involved.** They read the machine's mind on their own screen, and learn where it expected the player only once the move is made.
+- **It resets by itself.** A player who walks away gives the stage back in a few seconds.
+- **The board survives a pulled plug.** Each run is on the disk before the server confirms it.
+- **Nobody can type in a score.** The server plays every run again from its key presses and refuses one that does not add up.
+- **A pro can be the one to beat.** Staff pick any run, and the stage performs it again between players, move for move.
+- **The events team gets a spreadsheet.** An optional last step asks players for an email.
+
+[Set up a booth](docs/BOOTH.md) walks through it.
+
+## Evidence
+
+| Claim | Measured or tested by |
+|---|---|
+| It writes 42.1% of real people's moves (95% range 40.1 to 44.0), against 34.1% when the same moves are drawn by lot | [`People.kt`](core/src/jvmTest/kotlin/offscript/core/People.kt), [method](docs/METHOD.md) |
+| The queue's screen cannot give a move away | [`ScriptTest`](core/src/commonTest/kotlin/offscript/core/ScriptTest.kt) `a_sealed_line_never_says_where`, [`page.spec.ts`](e2e/page.spec.ts) `the bar is as wide for every mark` |
+| The machine writes before you move | [`ShowTest`](core/src/commonTest/kotlin/offscript/core/ShowTest.kt) `what_the_machine_wrote_does_not_depend_on_the_move_that_follows` |
+| Browser and server agree to the last bit | [`ReaderTest`](core/src/commonTest/kotlin/offscript/core/ReaderTest.kt) `the_same_run_gives_the_same_numbers_on_every_platform`, run on both |
+| A made-up score is refused | [`ServerTest`](booth/src/test/kotlin/offscript/booth/ServerTest.kt) `a_made_up_score_is_refused` |
+| The board survives a hard stop | [`JournalTest`](booth/src/test/kotlin/offscript/booth/JournalTest.kt) `the_board_is_there_after_the_program_was_killed` |
+| Nothing of one player is left for the next | [`game.spec.ts`](e2e/game.spec.ts) |
+| A luck player is almost never told a habit | [`HabitTest`](core/src/commonTest/kotlin/offscript/core/HabitTest.kt) `a_player_who_chooses_by_luck_is_almost_never_accused` |
+| It opens without a network after the first visit | [`game.spec.ts`](e2e/game.spec.ts) |
+
+99 tests: 64 on the rules, each run on the JVM and in JavaScript, 15 on the booth server, and 20 in a browser with real key presses. The rules have 99% of their lines and 86% of their branches covered.
+
+```
+./gradlew check                                   # style, rules on both platforms, coverage floor, booth server
+cd e2e && npm ci && npx playwright install chromium && npx playwright test   # after ./gradlew :stage:jsBrowserDistribution
+```
+
+## Layout
+
+| Folder | Holds |
+|---|---|
+| [`core`](core) | The reader, the show, the points, the board: common Kotlin, no platform code |
+| [`stage`](stage) | The game in the browser |
+| [`booth`](booth) | The offline server |
+| [`e2e`](e2e) | Browser tests with real key presses |
+| [`docs`](docs) | The method, the booth guide, the pictures |
+
+## Licence
+
+MIT. The typeface is [Courier Prime](https://quoteunquoteapps.com/courierprime/), under the SIL Open Font License.

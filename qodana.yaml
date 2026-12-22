@@ -1,0 +1,16 @@
+# JetBrains' inspections for Kotlin, on every push.
+version: "1.0"
+linter: jetbrains/qodana-jvm-community:2026.3
+projectJDK: "17"
+profile:
+  name: qodana.recommended
+exclude:
+  - name: All
+    paths:
+      - docs
+      - e2e
+      - stage/src/jsMain/resources
+  # The documents use British spelling.
+  - name: GrazieInspection
+  - name: GrazieStyle
+failThreshold: 0

@@ -41,7 +41,7 @@ private fun stage(options: URLSearchParams, keeper: Keeper, wire: Wire) {
     val body = document.body!!
     val both = options.get("view") == "both"
     if (both) body.classList.add("both")
-    val place = body.add("div", "stage")
+    val place = body.add("main", "stage")
     val page = if (both) Page(body) else null
     val wait = place.add("p", "wait", "Setting the stage.")
     val fonts = listOf("700", "400", "italic 400").map { "$it 40px 'Courier Prime'" }.map { document.asDynamic().fonts.load(it).unsafeCast<Promise<Any>>() }

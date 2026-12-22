@@ -93,7 +93,7 @@ class Desk(parent: Element, private val keeper: Keeper, private val today: () ->
         val ask = root.add("label") { add("span", text = "Ask players for an email") }.add("input") as HTMLInputElement
         ask.type = "checkbox"
         ask.checked = now.askContact
-        val sentence = root.add("label") { add("span", text = "What they agree to") }.add("textarea") as HTMLTextAreaElement
+        val sentence = root.add("label") { add("span", text = "Text beside the tick box") }.add("textarea") as HTMLTextAreaElement
         sentence.rows = 2
         sentence.value = now.contactText
         val save = {

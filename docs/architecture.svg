@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" font-family="'Courier Prime', 'Courier New', monospace" fill="#101114">
+  <rect width="1000" height="640" fill="#fff"/>
+  <g font-size="17">
+    <rect x="40" y="36" width="920" height="168" fill="#04060a"/>
+    <text x="64" y="72" font-size="23" font-weight="700" fill="#fff6e6">core: the rules, once, in common Kotlin</text>
+    <g fill="#fff6e6">
+      <text x="64" y="110">Reader</text><text x="64" y="134" fill="#aab3c8">learns the player,</text><text x="64" y="156" fill="#aab3c8">writes the line</text>
+      <text x="290" y="110">Show</text><text x="290" y="134" fill="#aab3c8">two acts, the light,</text><text x="290" y="156" fill="#aab3c8">the points</text>
+      <text x="520" y="110">Take</text><text x="520" y="134" fill="#aab3c8">a run as text,</text><text x="520" y="156" fill="#aab3c8">played again exactly</text>
+      <text x="750" y="110">Habit, Ledger</text><text x="750" y="134" fill="#aab3c8">what luck cannot</text><text x="750" y="156" fill="#aab3c8">explain; the board</text>
+    </g>
+    <path d="M320 204V262M320 262l-8-13M320 262l8-13M780 204V262M780 262l-8-13M780 262l8-13" stroke="#d7141c" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <text x="336" y="238" fill="#d7141c" font-weight="700">Kotlin/JS</text>
+    <text x="796" y="238" fill="#d7141c" font-weight="700">Kotlin/JVM</text>
+
+    <path d="M40 276H600V604H40z" fill="none" stroke="#101114" stroke-width="2.5"/>
+    <text x="64" y="312" font-size="23" font-weight="700">stage: in the browser</text>
+    <text x="64" y="352" font-weight="700">Player's screen</text>
+    <text x="64" y="377">WebGL 2: beams in haze, shadows,</text>
+    <text x="64" y="400">a sculpted performer, a real coat</text>
+    <text x="64" y="438" font-weight="700">Queue's screen</text>
+    <text x="64" y="463">the script; it learns the mark</text>
+    <text x="64" y="486">only after the move</text>
+    <text x="64" y="524" font-weight="700">Last page, staff desk, sound</text>
+    <text x="64" y="549">signing, export, settings; every</text>
+    <text x="64" y="572">sound is worked out on the spot</text>
+
+    <path d="M660 276H960V604H660z" fill="none" stroke="#101114" stroke-width="2.5"/>
+    <text x="684" y="312" font-size="23" font-weight="700">booth: one jar</text>
+    <text x="684" y="352">serves both screens</text>
+    <text x="684" y="377">without a network</text>
+    <text x="684" y="415">plays every run again</text>
+    <text x="684" y="440">and refuses a score</text>
+    <text x="684" y="465">that does not add up</text>
+    <text x="684" y="503">writes to disk before</text>
+    <text x="684" y="528">it says yes, so a pulled</text>
+    <text x="684" y="553">plug loses nothing</text>
+    <path d="M604 440H656M604 440l13-8M604 440l13 8M656 440l-13-8M656 440l-13 8" stroke="#101114" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>

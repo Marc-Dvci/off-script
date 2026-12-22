@@ -1,0 +1,59 @@
+# How the machine reads a player
+
+## Before each move
+
+[`Reader`](../core/src/commonMain/kotlin/offscript/core/Reader.kt) gives each of the three marks a chance. The most likely one goes into the script. [`Show`](../core/src/commonMain/kotlin/offscript/core/Show.kt) then decides where the light will land, and seals both before the player can press a key.
+
+Nine observers have an opinion:
+
+| Observer | The habit it looks for |
+|---|---|
+| Favourite | One mark more than the others |
+| After one, two and three moves | What usually follows the last moves |
+| Step after step | Going round, or there and back, wherever it started |
+| After the light | What the player does once the light has landed near, far or on them |
+| Where the light was | Going to, or away from, its last place |
+| Echo | The last time the recent moves came in this order, and what followed |
+| Most people | Repeating a mark less often than luck would. It speaks first, before anything is known about the player |
+
+Each observer counts what it has seen, and old counts fade, so a player who changes habit is caught up with. The opinions are multiplied together, each raised to a weight. After the move, the weights shift towards the observers that expected it. No player is stored and nothing is trained in advance: the next player starts from zero.
+
+## When it hides
+
+In act one, a line it gives 42% or more is hidden: the light goes to the mark it finds least likely. Below that, the light follows the line. In act two it always follows the line.
+
+## Points
+
+| Move | Act one | Act two |
+|---|---:|---:|
+| The machine wrote it | 0 | 0 |
+| In the light | 0 | 0 |
+| Off script | 100 | 200 |
+| Off script and quick | up to 150 | up to 300 |
+
+A player who chooses by luck scores about 6,100. One who goes round in the same order seven times out of ten scores about 2,000. These are the medians of 400 played-out runs each, with 350 milliseconds a move.
+
+## Measured on people
+
+The reader was tested on people playing another game. In [a published study](https://pubmed.ncbi.nlm.nih.gov/38657419/) (Brockbank and Vul, 2024), pairs of strangers played rock, paper, scissors against each other for hundreds of rounds. Three choices, an opponent, and a reason to be unpredictable: the same situation as on the stage. Each throw became a mark, and the reader met every player fresh.
+
+| First 45 moves of 124 players | Written correctly |
+|---|---:|
+| Real players | 42.1% (95% range 40.1 to 44.0) |
+| Real players, last 20 of the 45 | 45.2% |
+| The same games, with the moves drawn by lot | 34.1% (32.8 to 35.5) |
+| Luck | 33.3% |
+
+The reader's settings were chosen with played-out habits only, before this test, and the test was run once. To run it on the study's file:
+
+```
+./gradlew :core:readPeople --args=/path/to/file.csv
+```
+
+## Telling a player their habit
+
+[`Habit`](../core/src/commonMain/kotlin/offscript/core/Habit.kt) checks 16 possible habits after a run. For each one it works out how often luck alone would give a count that high. Testing 16 at once makes a false alarm more likely, so each has to pass a bar 16 times as strict. That keeps false alarms under 5 in 100. In the test, 25 of 1,000 players who choose by luck are told a habit.
+
+## The same answer everywhere
+
+The booth server plays each run again from its key presses and compares the score. The browser and the JVM may round exponentials differently in the last digit, which is enough to flip a close call. [`Numbers`](../core/src/commonMain/kotlin/offscript/core/Numbers.kt) therefore builds them from plus, times and divide, which never differ. The same tests run on both platforms and compare one full run bit by bit.

@@ -28,3 +28,21 @@ tasks.register<JavaExec>("readPeople") {
     classpath = files(tests.output.allOutputs, tests.runtimeDependencyFiles)
     mainClass = "offscript.core.PeopleKt"
 }
+
+kover {
+    reports {
+        total {
+            log {
+                groupBy = kotlinx.kover.gradle.plugin.dsl.GroupingEntityType.APPLICATION
+                coverageUnits = kotlinx.kover.gradle.plugin.dsl.CoverageUnit.BRANCH
+                format = "core branch coverage: <value>%"
+            }
+        }
+        verify {
+            rule("The rules of the game stay covered") {
+                minBound(95)
+                minBound(85, kotlinx.kover.gradle.plugin.dsl.CoverageUnit.BRANCH)
+            }
+        }
+    }
+}

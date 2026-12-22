@@ -38,7 +38,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .line .word.sealed { width: 6ch; }
 .line .word.sealed::before { content: "\00a0"; }
 .line .bar { position: absolute; left: 0; right: 0; top: .47em; height: 1.0em; background: var(--ink); transform-origin: right; transition: transform .13s ease-out; }
-.line .word:not(.sealed) .bar { transform: scaleX(0); }
+.line .word:not(.sealed) .bar { transform: scaleX(0); opacity: 0; transition: transform .13s ease-out, opacity 0s .13s; }
 .line.quick .bar { display: none; }
 .line .mark { position: relative; }
 .line.written .mark { box-shadow: inset 0 -.09em var(--ink); }

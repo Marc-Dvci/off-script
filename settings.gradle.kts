@@ -7,6 +7,11 @@ pluginManagement {
     }
 }
 
+plugins {
+    // Fetches a JDK 17 when the computer has a different one.
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
 dependencyResolutionManagement {
     repositories {
         mavenCentral()

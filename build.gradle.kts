@@ -1,4 +1,5 @@
 plugins {
+    base
     kotlin("multiplatform") version "2.5.0" apply false
     kotlin("jvm") version "2.5.0" apply false
     kotlin("plugin.serialization") version "2.5.0" apply false
@@ -31,5 +32,7 @@ fun registerKtlint(name: String, about: String, vararg extra: String) = tasks.re
     args(*extra, "--relative", "**/src/**/*.kt", "**/*.kts", "!**/build/**", "!**/node_modules/**")
 }
 
-registerKtlint("lint", "Checks the style of every Kotlin file.")
+val lint = registerKtlint("lint", "Checks the style of every Kotlin file.")
 registerKtlint("format", "Rewrites every Kotlin file in the project's style.", "--format")
+
+tasks.named("check") { dependsOn(lint) }

@@ -1,0 +1,8 @@
+{
+  "name": "Off Script",
+  "image": "mcr.microsoft.com/devcontainers/java:17",
+  "postCreateCommand": "./gradlew :booth:boothJar --console=plain",
+  "postAttachCommand": "java -jar booth/build/libs/off-script-booth.jar --quiet",
+  "forwardPorts": [8099],
+  "portsAttributes": { "8099": { "label": "Off Script", "onAutoForward": "openBrowser" } }
+}

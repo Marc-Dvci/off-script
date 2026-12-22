@@ -12,5 +12,7 @@ void main() {
   float body = smoothstep(1., .55, across + (grain - .5) * .7) * smoothstep(.18, .46, grain * press + .16);
   float tip = smoothstep(0., .02, vExtra.x) * smoothstep(0., .02, uDrawn - vExtra.x + .02);
   float a = body * tip * uFade;
-  outColour = vec4(vec3(1.55, .055, .060) * a, a);
+  // Wax covers what is under it, even the brightest light.
+  float cover = smoothstep(0., .55, a);
+  outColour = vec4(vec3(1.35, .030, .036) * cover, cover);
 }

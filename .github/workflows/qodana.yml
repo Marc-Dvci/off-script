@@ -1,0 +1,21 @@
+name: Qodana
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qodana:
+    name: JetBrains Qodana for JVM
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: JetBrains/qodana-action@v2026.3.4
+        with:
+          pr-mode: false
+          use-caches: false
+          post-pr-comment: false
+          use-annotations: false
+          upload-result: true
