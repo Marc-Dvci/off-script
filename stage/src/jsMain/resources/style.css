@@ -31,7 +31,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .folio { position: absolute; left: 7cqw; right: 7cqw; top: 3.2cqh; display: flex; justify-content: space-between; font-size: min(2.6cqw, 3.4cqh); z-index: 2; }
 .folio .name { font-weight: 700; }
 .sheet { position: absolute; left: 0; right: 0; top: 9.5cqh; bottom: 19cqh; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 14%); mask: linear-gradient(transparent, #000 14%); }
-.roll { padding: 5cqh 5cqw 0 5cqw; font-size: min(4.15cqw, 7.4cqh); transition: transform .22s cubic-bezier(.2, .9, .3, 1); will-change: transform; }
+.roll { padding: 5cqh 5cqw 0 5cqw; font-size: min(3.9cqw, 7.4cqh); transition: transform .22s cubic-bezier(.2, .9, .3, 1); will-change: transform; }
 .line { position: relative; line-height: 1.95; white-space: nowrap; display: flex; }
 .line .no { flex: none; width: 3.2ch; color: var(--grey); font-size: .62em; line-height: 3.15; }
 .line .word { position: relative; display: inline-block; transition: width .12s; font-weight: 700; }

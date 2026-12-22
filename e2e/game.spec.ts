@@ -163,9 +163,12 @@ test('pictures at almost the same moment do not tear the costume', async ({ page
 })
 
 test('the game runs by its own clock, with sound', async ({ page }) => {
+  test.setTimeout(100_000)
+  // Small, because a build server draws without a graphics card.
+  await page.setViewportSize({ width: 480, height: 300 })
   await page.goto('/?view=both&understudy=3')
-  await expect.poll(() => page.evaluate(() => window.offScript?.scene()), { timeout: 20_000 }).toBe('PLAY')
-  await expect(page.locator('.page .line.written, .page .line.off').nth(3)).toBeVisible({ timeout: 20_000 })
+  await expect.poll(() => page.evaluate(() => window.offScript?.scene()), { timeout: 40_000 }).toBe('PLAY')
+  await expect(page.locator('.page .line.written, .page .line.off').nth(3)).toBeVisible({ timeout: 40_000 })
 })
 
 for (const [computer, sound] of [
@@ -181,6 +184,16 @@ for (const [computer, sound] of [
     expect(await scene(page)).toBe('PLAY')
   })
 }
+
+test('a computer that cannot keep up gets fewer pixels, soon', async ({ page }) => {
+  // Every picture arrives a quarter of a second late.
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = run => window.setTimeout(() => run(performance.now()), 250)
+  })
+  await page.goto('/?sound=off')
+  await page.waitForFunction(() => window.offScript !== undefined)
+  await expect.poll(() => page.evaluate(() => window.offScript.scale()), { timeout: 15_000 }).toBeLessThan(.6)
+})
 
 test('the game opens without a network after the first visit', async ({ page, context }) => {
   await open(page)

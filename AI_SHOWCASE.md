@@ -65,8 +65,8 @@ red. A light that follows the move. A tie that goes to the wrong player. An hour
 
 ## Qodana, on every push
 
-Qodana's first run listed 102 problems. I fixed 25: unused constants, an expression that needed brackets to be read correctly, two comparisons that were one range.
-The other 77 asked for the newest Kotlin syntax for unpacking values, and I set those four rules aside in [`qodana.yaml`](qodana.yaml), with the reason beside them.
+Qodana's first run listed 102 problems. I fixed 26: unused constants, an expression that needed brackets to be read correctly, two comparisons that were one range.
+The other 76 asked for the newest Kotlin syntax for unpacking values and declaring properties, and I set those four rules aside in [`qodana.yaml`](qodana.yaml), with the reason beside them.
 The build now fails on the first new problem.
 
 ## What I kept as it was

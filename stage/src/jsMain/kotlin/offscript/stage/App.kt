@@ -300,13 +300,20 @@ class App(
 
     /** Draws fewer pixels when the computer cannot keep up, so that the keys always answer at once. */
     private fun watch(seconds: Double) {
-        if (seconds > .2) return
+        // A gap this long is a hidden window, not a slow picture.
+        if (seconds > HIDDEN) return
         frames++
         if (seconds > 1 / 48.0) slow++
-        if (frames < 60) return
-        if (slow > 24 && scale > .5) scale -= .15
-        frames = 0
-        slow = 0
+        // Far too slow is clear after a few pictures; a little too slow takes a second to be sure of.
+        val hopeless = seconds > .1 && slow >= 5
+        if (hopeless || slow > 24) {
+            scale = (scale - if (hopeless) .25 else .15).coerceAtLeast(LEAST)
+            frames = 0
+            slow = 0
+        } else if (frames >= 60) {
+            frames = 0
+            slow = 0
+        }
     }
 
     private fun awake() {
@@ -347,6 +354,12 @@ class App(
 
         /** Seconds a window can be hidden in the middle of a run. */
         const val AWAY = 12.0
+
+        /** Seconds after which a missing picture means that nobody can see the window. */
+        const val HIDDEN = 2.0
+
+        /** The smallest share of the pixels across that still looks like the show. */
+        const val LEAST = .35
         val KEYS = mapOf(
             "arrowleft" to Mark.LEFT, "a" to Mark.LEFT, "1" to Mark.LEFT,
             "arrowdown" to Mark.MIDDLE, "arrowup" to Mark.MIDDLE, "s" to Mark.MIDDLE, "w" to Mark.MIDDLE, "2" to Mark.MIDDLE, " " to Mark.MIDDLE,

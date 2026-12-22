@@ -49,7 +49,7 @@ test('no line runs off the page', async ({ page }) => {
   await begin(page)
   await play(page)
   const over = await page.locator('.page:not(.last) .line').evaluateAll(lines =>
-    lines.filter(line => [...line.children].some(child => child.getBoundingClientRect().right > line.closest('.page')!.getBoundingClientRect().right)).length)
+    lines.filter(line => [...line.children].some(child => child.getBoundingClientRect().right > line.closest('.page')!.getBoundingClientRect().right * .985)).length)
   expect(over).toBe(0)
 })
 

@@ -45,7 +45,7 @@ async function stage(page: Page, booth: Booth) {
 
 let booth: Booth
 // Each test ends by killing the server while its screens are still open.
-test.use({ expected: /ERR_(CONNECTION|INCOMPLETE|EMPTY|NETWORK)/ })
+test.use({ expected: /ERR_(CONNECTION|INCOMPLETE|EMPTY|NETWORK|CONTENT_LENGTH)/ })
 test.beforeEach(async () => {
   booth = new Booth()
   await booth.start()

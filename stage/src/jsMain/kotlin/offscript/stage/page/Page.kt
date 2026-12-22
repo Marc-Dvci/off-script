@@ -1,5 +1,6 @@
 package offscript.stage.page
 
+import kotlinx.browser.document
 import kotlinx.browser.window
 import offscript.core.Act
 import offscript.core.Beat
@@ -40,6 +41,8 @@ class Page(parent: Element) {
         off = right.add("b", text = "0")
         right.add("span", text = "off script")
         window.addEventListener("resize", { fillBoard() })
+        // The typeface can arrive after the first board, and takes a different amount of room.
+        document.asDynamic().fonts.ready.then { fillBoard() }
     }
 
     fun hear(message: Message) {
