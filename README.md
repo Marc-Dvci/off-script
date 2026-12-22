@@ -139,7 +139,7 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 | A run signed while the server is away still reaches the board | [`booth.spec.ts`](e2e/booth.spec.ts) `a run signed while the server is away reaches the board, even if the window is closed first` |
 | Nothing of one player is left for the next | [`game.spec.ts`](e2e/game.spec.ts) |
 | A luck player is almost never told a habit | [`HabitTest`](core/src/commonTest/kotlin/offscript/core/HabitTest.kt) `a_player_who_chooses_by_luck_is_almost_never_accused` |
-| It keeps going: 137 runs in a row with nobody at the keys, memory steady at 5.7 MB | [`soak.mjs`](e2e/soak.mjs) |
+| It keeps going: 88 runs in a row with nobody at the keys, memory steady under 6 MB | [`soak.mjs`](e2e/soak.mjs) |
 | It opens without a network after the first visit | [`game.spec.ts`](e2e/game.spec.ts) |
 
 160 tests: 96 on the rules, each run on the JVM and in JavaScript, 26 on the booth server, and 38 in a browser with real key presses. Eight of them play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
