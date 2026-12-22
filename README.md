@@ -4,7 +4,7 @@
 
 ![Both screens of the game. On the dark stage a performer leaps to the right while a spotlight lands on a pale copy of them in the middle, crossed out in red. On the white page beside it, the machine's lines are typed out, and the wrong ones are corrected in red pencil.](docs/both-screens.jpg)
 
-I peaked Grandmaster in League of Legends solo queue, where a player who can be read gets punished for it. This game trains that skill in under a minute.
+I peaked Grandmaster in League of Legends solo queue as a Nautilus one-trick. If I can read which way you dodge, you are dead when I hit level 2. This game trains the other side of that.
 
 | | |
 |---|---|
