@@ -33,7 +33,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: web
-          path: stage/build/dist/js/productionExecutable
+          path: |
+            stage/build/dist/js/productionExecutable
+            booth/build/libs/off-script-booth.jar
           retention-days: 3
   browser:
     name: The game in a browser
@@ -45,7 +47,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: web
-          path: stage/build/dist/js/productionExecutable
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
       - uses: actions/setup-node@v7
         with:
           node-version: 24

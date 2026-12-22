@@ -81,21 +81,36 @@ class BrowserWire : Wire {
 class BoothKeeper(override var ledger: Ledger, events: dynamic) : Keeper {
     private val listeners = mutableListOf<() -> Unit>()
     private var line: Promise<Any?> = Promise.resolve(null)
+    private var underway = 0
 
     init {
-        events.addEventListener("ledger") { event: dynamic ->
-            Ledger.decode(event.data as String)?.let {
-                ledger = it
+        events.addEventListener("ledger") { _: dynamic -> refresh() }
+        // After a break in the line the ledger may have changed unheard.
+        events.addEventListener("open") { _: dynamic -> refresh() }
+    }
+
+    /** Fetches the ledger, unless an order of this screen is still on its way: its own answer will bring a newer one. */
+    private fun refresh() {
+        if (underway > 0) return
+        window.fetch("/booth/ledger").then { if (it.ok) it.text() else null }.then { body ->
+            val fresh = body?.let { Ledger.decode(it.unsafeCast<String>()) }
+            if (fresh != null && underway == 0 && fresh != ledger) {
+                ledger = fresh
                 listeners.forEach { run -> run() }
             }
-        }
+        }.catch { }
     }
 
     override fun give(order: Order) {
         ledger = ledger.after(order)
         listeners.forEach { it() }
+        underway++
         val text = Ledger.encode(order)
-        line = line.then { deliver(text) }
+        line = line.then { deliver(text) }.then {
+            underway--
+            refresh()
+            null
+        }
     }
 
     override fun onChange(run: () -> Unit) {

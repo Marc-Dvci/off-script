@@ -11,12 +11,12 @@ Nine observers have an opinion:
 | Favourite | One mark more than the others |
 | After one, two and three moves | What usually follows the last moves |
 | Step after step | Going round, or there and back, wherever it started |
-| After the light | What the player does once the light has landed near, far or on them |
+| After the light | The step the player takes once the light has landed on them, one mark round, or two |
 | Where the light was | Going to, or away from, its last place |
 | Echo | The last time the recent moves came in this order, and what followed |
-| Most people | Repeating a mark less often than luck would. It speaks first, before anything is known about the player |
+| Most people | Repeating a mark less often than luck would. It speaks from the second move, when the others still know nothing |
 
-Each observer counts what it has seen, and old counts fade, so a player who changes habit is caught up with. The opinions are multiplied together, each raised to a weight. After the move, the weights shift towards the observers that expected it. No player is stored and nothing is trained in advance: the next player starts from zero.
+Each observer counts what the player did in each situation. When a situation comes up again, its old counts fade a little, so a player who changes habit is caught up with. The opinions are multiplied together, each raised to a weight. After the move, the weights shift towards the observers that expected it. No player is stored and nothing is trained in advance: the next player starts from zero.
 
 ## When it hides
 
@@ -37,11 +37,11 @@ A player who chooses by luck scores about 6,100. One who goes round in the same 
 
 The reader was tested on people playing another game. In [a published study](https://pubmed.ncbi.nlm.nih.gov/38657419/) (Brockbank and Vul, 2024), pairs of strangers played rock, paper, scissors against each other for hundreds of rounds. Three choices, an opponent, and a reason to be unpredictable: the same situation as on the stage. Each throw became a mark, and the reader met every player fresh.
 
-| First 45 moves of 124 players | Written correctly |
+| First 45 moves of 124 players in 62 games | Written correctly |
 |---|---:|
-| Real players | 42.1% (95% range 40.1 to 44.0) |
+| Real players | 42.1% (95% range 40.0 to 44.2) |
 | Real players, last 20 of the 45 | 45.2% |
-| The same games, with the moves drawn by lot | 34.1% (32.8 to 35.5) |
+| The same games, with the moves drawn by lot | 34.1% (32.7 to 35.6) |
 | Luck | 33.3% |
 
 The reader's settings were chosen with played-out habits only, before this test, and the test was run once. To run it on the study's file:

@@ -22,6 +22,11 @@ data class Rules(
     /** Waits in a row after which the player is taken to have walked away. */
     val waitsToLeave: Int = 3,
 ) {
+    init {
+        // A take is written with gaps of at most a minute.
+        require(actOneMs + patienceOneMs.last <= 60_000 && actTwoMs + patienceTwoMs.last <= 60_000) { "An act lasts at most a minute" }
+    }
+
     /** Act two has its own stretch of the clock, so a last late move in act one never overlaps it. */
     val actTwoStartsAt: Int get() = actOneMs + patienceOneMs.last + travelMs + caughtMs
     val endsAt: Int get() = actTwoStartsAt + actTwoMs

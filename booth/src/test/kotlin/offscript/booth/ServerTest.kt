@@ -1,6 +1,7 @@
 package offscript.booth
 
 import offscript.core.Act
+import offscript.core.Board
 import offscript.core.Ledger
 import offscript.core.Message
 import offscript.core.Order
@@ -87,7 +88,7 @@ class ServerTest {
         val heard = listen()
         assertEquals(200, post("/booth/orders", Ledger.encode(Order.Sign(Runs.credit("AAA", 1)))))
         assertEquals(listOf("AAA"), Ledger.decode(get("/booth/ledger").body())!!.board.credits.map { it.name })
-        assertContains(heard.next(), "\"AAA\"")
+        assertEquals("changed", heard.next())
     }
 
     @Test
@@ -101,18 +102,47 @@ class ServerTest {
     @Test
     fun contacts_never_go_out_to_the_screens() {
         val heard = listen()
-        post("/booth/orders", Ledger.encode(Order.Sign(Runs.credit("AAA", 1, contact = "fan@example.com"))))
-        assertFalse("example.com" in heard.next())
-        assertContains(Ledger.encode(journal.ledger), "fan@example.com")
+        val run = Runs.credit("AAA", 1, contact = "fan@example.com")
+        post("/booth/orders", Ledger.encode(Order.Sign(run)))
+        assertEquals("changed", heard.next())
+        // Even when the stage itself forgets to leave them out.
+        post("/booth/say?from=a", Message.encode(Message.House(Board(listOf(run)), run.day)))
+        val said = heard.next()
+        assertContains(said, "AAA")
+        assertFalse("example.com" in said)
+        assertContains(get("/booth/ledger").body(), "fan@example.com")
     }
 
     @Test
-    fun the_screens_never_see_an_older_board_after_a_newer_one() {
+    fun nothing_travels_that_the_game_does_not_know_about() {
+        val heard = listen()
+        val sealed = Message.encode(Message.Sealed(3, Act.ONE))
+        assertEquals(200, post("/booth/say?from=a", sealed.dropLast(1) + ",\"mark\":\"LEFT\"}"))
+        assertEquals("a $sealed", heard.next())
+    }
+
+    /** A screen whose computer has gone to sleep keeps its line open and reads nothing. */
+    @Test
+    fun a_frozen_screen_does_not_hold_up_the_others() {
+        Socket("localhost", server.port).use { frozen ->
+            frozen.receiveBufferSize = 1024
+            frozen.getOutputStream().write("GET /booth/listen HTTP/1.1\r\nHost: localhost:${server.port}\r\n\r\n".toByteArray())
+            frozen.getInputStream().read()
+            val heard = listen()
+            val runs = (1..60).map { Runs.credit("AAA", 1).copy(id = "run $it", habit = "x".repeat(900)) }
+            val big = Message.encode(Message.House(Board(runs), "2027-03-09"))
+            repeat(80) { assertEquals(200, post("/booth/say?from=a", big)) }
+            repeat(80) { heard.next() }
+        }
+    }
+
+    @Test
+    fun every_screen_gets_the_news_of_every_change() {
         val heard = listen()
         val runs = (1..12).map { Runs.credit("P${('A'.code + it).toChar()}X", it) }
         runs.map { run -> thread { assertEquals(200, post("/booth/orders", Ledger.encode(Order.Sign(run)))) } }.forEach { it.join() }
-        val sizes = runs.map { Ledger.decode(heard.next())!!.board.credits.size }
-        assertEquals((1..12).toList(), sizes)
+        repeat(12) { assertEquals("changed", heard.next()) }
+        assertEquals(12, Ledger.decode(get("/booth/ledger").body())!!.board.credits.size)
     }
 
     @Test

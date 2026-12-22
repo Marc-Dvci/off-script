@@ -99,6 +99,16 @@ class ShowTest {
     }
 
     @Test
+    fun a_press_with_a_time_in_the_past_counts_from_now() {
+        val show = Show(0)
+        show.advance(1_000)
+        val away = Mark.entries.first { it != show.cue.read && it != show.cue.light }
+        val beat = show.press(away, 0).single()
+        assertEquals(1_000, beat.at)
+        assertEquals(100, beat.points)
+    }
+
+    @Test
     fun a_press_kept_past_the_end_of_the_act_is_dropped() {
         val show = Show(1)
         while (show.cue.opensAt < rules.actOneMs - 400) show.press(Mark.entries[show.beats.size % 3], show.cue.opensAt)

@@ -44,11 +44,17 @@ class ReaderTest {
 
     @Test
     fun the_machine_adapts_when_a_player_changes_habit() {
-        val reader = Reader()
-        repeat(20) { reader.observe(Mark.entries[it % 3], Mark.MIDDLE) }
-        val stuck = Mark.LEFT
-        repeat(9) { reader.observe(stuck, Mark.MIDDLE) }
-        assertEquals(stuck, reader.read().top)
+        for (habit in Mark.entries) {
+            val reader = Reader()
+            repeat(20) { reader.observe(Mark.entries[it % 3], Mark.MIDDLE) }
+            val before = reader.read().chances[habit.ordinal]
+            repeat(9) { reader.observe(habit, Mark.MIDDLE) }
+            val after = reader.read()
+            assertEquals(habit, after.top)
+            assertTrue(after.confidence > .6, "$habit: ${after.confidence}")
+            // Going round for 20 moves makes RIGHT the next one, and the others unlikely.
+            assertEquals(habit == Mark.RIGHT, before > .5, "$habit: $before")
+        }
     }
 
     @Test
@@ -63,22 +69,27 @@ class ReaderTest {
         }
     }
 
-    /** The browser and the server must agree to the last bit, or a fair score would be refused. */
+    /** The browser and the server must agree to the last bit at every move, or a fair score would be refused. */
     @Test
     fun the_same_run_gives_the_same_numbers_on_every_platform() {
         val show = Players.play(Players.mostly(.5, Players.fourInARow), seed = 2027)
-        val letters = show.beats.joinToString("") { "${it.read.name[0]}${it.light.name[0].lowercase()}" }
         assertEquals(GOLDEN_SCORE, show.score)
-        assertEquals(GOLDEN_LINES, letters)
+        assertEquals(GOLDEN_LINES, show.beats.joinToString("") { "${it.read.name[0]}${it.light.name[0].lowercase()}" })
         val reader = Reader()
-        for (beat in show.beats) reader.observe(beat.move!!, beat.light)
-        assertEquals(GOLDEN_CHANCE, reader.read().chances[0].toBits())
+        var print = 0L
+        for (beat in show.beats) {
+            for (chance in reader.read().chances) print = print * 1_000_003 + chance.toBits()
+            reader.observe(beat.move!!, beat.light)
+        }
+        assertEquals(GOLDEN_PRINT, print)
     }
 
     private companion object {
         const val GOLDEN_SCORE = 6517
         const val GOLDEN_LINES =
             "RrMmRrLrLrLrMlMmRlMrLrRmLrRmLrLmLmLmLrLmLrMlLlMrMmMrLrLrMrLrLrLlLlLlLlLlLlLlLlLlLlLlLlMmMmMmLlRrMmLlLlMmMmLlLlMm"
-        const val GOLDEN_CHANCE = 4602043242259452992L
+
+        /** Every chance of every line of the run, folded into one number. */
+        const val GOLDEN_PRINT = -50030128182801495L
     }
 }

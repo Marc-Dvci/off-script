@@ -8,9 +8,11 @@ import offscript.core.Order
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * Serves both screens and joins them.
@@ -20,10 +22,14 @@ import java.util.concurrent.TimeUnit
  */
 class Server(private val journal: Journal, port: Int, private val lan: Boolean = false) : AutoCloseable {
     private val everywhere = if (lan) InetSocketAddress(port) else InetSocketAddress(InetAddress.getLoopbackAddress(), port)
-    private val http = HttpServer.create(everywhere, 0)
-    private val workers = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
+    private val http = run {
+        // A request that never finishes arriving is dropped.
+        System.setProperty("sun.net.httpserver.maxReqTime", "10")
+        HttpServer.create(everywhere, 0)
+    }
+    private val workers = Executors.newFixedThreadPool(WORKERS) { Thread(it).apply { isDaemon = true } }
     private val pulse = Executors.newSingleThreadScheduledExecutor { Thread(it).apply { isDaemon = true } }
-    private val listeners = CopyOnWriteArrayList<HttpExchange>()
+    private val listeners = CopyOnWriteArrayList<Listener>()
 
     val port: Int get() = http.address.port
 
@@ -41,6 +47,7 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
 
     override fun close() {
         pulse.shutdownNow()
+        listeners.forEach { it.leave() }
         http.stop(0)
         workers.shutdownNow()
     }
@@ -79,7 +86,8 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
                 null
             }
             if (next != null && next != before) {
-                send("event: ledger\ndata: ${Ledger.encode(next.copy(board = next.board.withoutContacts()))}\n\n")
+                // Only that it has changed: each screen fetches what it is allowed to see.
+                send("event: ledger\ndata: changed\n\n")
             }
             next
         } ?: return reply(exchange, 507, "Could not save")
@@ -88,10 +96,13 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
     }
 
     private fun say(exchange: HttpExchange) {
-        val text = body(exchange) ?: return reply(exchange, 400, "Too long")
-        if (Message.decode(text) == null || '\n' in text) return reply(exchange, 400, "Not a message")
+        val message = body(exchange)?.let { Message.decode(it) } ?: return reply(exchange, 400, "Not a message")
+        // The show is told from this computer. Another one can only say that it has arrived.
+        if (!exchange.fromHere() && message != Message.Hello) return reply(exchange, 403, "Only on the booth's own computer")
+        // Written out again, so that nothing travels that the game does not know about.
+        val clean = if (message is Message.House) message.copy(board = message.board.withoutContacts()) else message
         val from = exchange.requestURI.query.orEmpty().substringAfter("from=", "x").filter { it.isLetterOrDigit() }.take(12)
-        send("event: say\ndata: $from $text\n\n")
+        send("event: say\ndata: $from ${Message.encode(clean)}\n\n")
         reply(exchange, 200, "ok")
     }
 
@@ -99,23 +110,40 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
         exchange.responseHeaders.add("Content-Type", "text/event-stream")
         exchange.responseHeaders.add("Cache-Control", "no-store")
         exchange.sendResponseHeaders(200, 0)
-        exchange.responseBody.write("retry: 700\n\n".toByteArray())
-        exchange.responseBody.flush()
-        listeners += exchange
+        listeners += Listener(exchange).apply { hear("retry: 700\n\n") }
     }
 
     /** One message at a time, so that every screen gets the lines in the same order. */
     @Synchronized
     private fun send(event: String) {
-        val bytes = event.toByteArray()
-        for (listener in listeners) {
+        for (listener in listeners) listener.hear(event)
+    }
+
+    /** One open screen, with its own queue and its own thread: a frozen one is let go, and never holds up the others. */
+    private inner class Listener(private val exchange: HttpExchange) {
+        private val waiting = ArrayBlockingQueue<String>(MOST_WAITING)
+        private val writer = thread(isDaemon = true, name = "screen") {
             try {
-                listener.responseBody.write(bytes)
-                listener.responseBody.flush()
+                while (true) {
+                    exchange.responseBody.write(waiting.take().toByteArray())
+                    exchange.responseBody.flush()
+                }
             } catch (_: IOException) {
-                listeners -= listener
-                listener.close()
+                leave()
+            } catch (_: InterruptedException) {
+                exchange.close()
             }
+        }
+
+        fun hear(event: String) {
+            if (!waiting.offer(event)) leave()
+        }
+
+        fun leave() {
+            listeners -= this
+            writer.interrupt()
+            // Closing can wait for a frozen screen, so nobody waits for the closing.
+            thread(isDaemon = true) { runCatching { exchange.close() } }
         }
     }
 
@@ -148,6 +176,8 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
     private companion object {
         const val PULSE = 10L
         const val MOST_BYTES = 256 * 1024
+        const val WORKERS = 32
+        const val MOST_WAITING = 400
         val ADDRESS = Regex("""\d{1,3}(\.\d{1,3}){3}""")
         val TYPES = mapOf(
             "html" to "text/html; charset=utf-8",

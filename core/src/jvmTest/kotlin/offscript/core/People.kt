@@ -43,12 +43,13 @@ private fun report(name: String, people: List<List<Pair<Mark, Mark>>>) {
             Triple(reading.top == move, reading.confidence, reading.least == move)
         }
     }
-    val rates = calls.map { run -> run.count { it.first }.toDouble() / run.size }
+    // Two opponents share a game, so the uncertainty is worked out from games, not from players.
+    val rates = calls.chunked(2).map { game -> game.flatten().let { lines -> lines.count { it.first }.toDouble() / lines.size } }
     val mean = rates.average()
     val error = sqrt(rates.sumOf { (it - mean) * (it - mean) } / (rates.size - 1) / rates.size)
     val late = calls.flatMap { it.drop(MOVES * 5 / 9) }
     val sure = calls.flatten().filter { it.second >= Rules().hideAbove }
-    println("$name: ${people.size} players, the first $MOVES moves of each")
+    println("$name: ${people.size} players in ${rates.size} games, the first $MOVES moves of each")
     println(
         "  written correctly: %.1f%% (95%% range %.1f to %.1f), luck gives 33.3%%".format(
             mean * 100, (mean - 1.96 * error) * 100,

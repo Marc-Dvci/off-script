@@ -114,7 +114,7 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 
 | Claim | Measured or tested by |
 |---|---|
-| It writes 42.1% of real people's moves (95% range 40.1 to 44.0), against 34.1% when the same moves are drawn by lot | [`People.kt`](core/src/jvmTest/kotlin/offscript/core/People.kt), [method](docs/METHOD.md) |
+| It writes 42.1% of real people's moves (95% range 40.0 to 44.2), against 34.1% when the same moves are drawn by lot | [`People.kt`](core/src/jvmTest/kotlin/offscript/core/People.kt), [method](docs/METHOD.md) |
 | The queue's screen cannot give a move away | [`ScriptTest`](core/src/commonTest/kotlin/offscript/core/ScriptTest.kt) `a_sealed_line_never_says_where`, [`page.spec.ts`](e2e/page.spec.ts) `the bar is as wide for every mark` |
 | The machine writes before you move | [`ShowTest`](core/src/commonTest/kotlin/offscript/core/ShowTest.kt) `what_the_machine_wrote_does_not_depend_on_the_move_that_follows` |
 | Browser and server agree to the last bit | [`ReaderTest`](core/src/commonTest/kotlin/offscript/core/ReaderTest.kt) `the_same_run_gives_the_same_numbers_on_every_platform`, run on both |

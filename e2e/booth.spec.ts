@@ -1,0 +1,92 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { begin, finish, tick } from './show'
+
+// The booth as it runs at an event: the jar itself, and a browser window for each screen.
+const jar = join(import.meta.dirname, '../booth/build/libs/off-script-booth.jar')
+const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'java') : 'java'
+
+class Booth {
+  private program?: ChildProcess
+  private readonly data = mkdtempSync(join(tmpdir(), 'off-script-'))
+  address = ''
+
+  async start(port = '0') {
+    expect(existsSync(jar), 'build it first: ./gradlew :booth:boothJar').toBe(true)
+    this.program = spawn(java, ['-jar', jar, '--quiet', '--port', port, '--data', this.data])
+    this.address = await new Promise((ready, failed) => {
+      this.program!.stdout!.on('data', text => {
+        const found = /queue's screen:\s+(http:\/\/[^/]+)/.exec(String(text))
+        if (found) ready(found[1])
+      })
+      this.program!.stderr!.on('data', text => failed(new Error(String(text))))
+    })
+  }
+
+  async kill() {
+    const gone = new Promise(done => this.program!.once('exit', done))
+    this.program!.kill('SIGKILL')
+    await gone
+  }
+}
+
+async function stage(page: Page, booth: Booth) {
+  await page.goto(`${booth.address}/?clock=manual&sound=off&booth`)
+  await page.waitForFunction(() => window.offScript !== undefined)
+}
+
+const booth = new Booth()
+test.beforeEach(() => booth.start())
+test.afterEach(() => booth.kill())
+test.describe.configure({ mode: 'serial' })
+
+test('the queue follows from its own window, and the board reaches it', async ({ page, browser }) => {
+  const queue = await (await browser.newContext()).newPage()
+  await queue.goto(`${booth.address}/?view=page`)
+  await stage(page, booth)
+  await expect(queue.locator('.nobody')).toBeVisible()
+  await begin(page)
+  await expect(queue.locator('.word.sealed')).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await expect(queue.locator('.line.written, .line.off')).toHaveCount(1)
+})
+
+test('the export still has every contact after staff have changed the board', async ({ page, context }) => {
+  const desk = await context.newPage()
+  await desk.goto(`${booth.address}/?view=staff`)
+  await desk.getByLabel('Ask players for an email').check()
+  await stage(page, booth)
+  await finish(page)
+  await page.keyboard.type('ZED')
+  await page.keyboard.press('Enter')
+  await page.getByLabel('Email, optional').fill('fan@example.com')
+  await page.locator('.agree input').check()
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await desk.getByRole('button', { name: 'Make it the run to beat' }).click()
+  await expect(desk.getByRole('button', { name: 'To beat (undo)' })).toBeVisible()
+  await desk.waitForTimeout(400) // the news of the change comes back from the server
+  const download = desk.waitForEvent('download')
+  await desk.getByRole('button', { name: /Download/ }).click()
+  expect(readFileSync(await (await download).path(), 'utf8')).toContain('fan@example.com')
+})
+
+test('a run goes on, and is saved, when the server is killed in the middle of it', async ({ page, browser }) => {
+  const queue = await (await browser.newContext()).newPage()
+  await queue.goto(`${booth.address}/?view=page`)
+  await stage(page, booth)
+  await begin(page)
+  for (const key of ['ArrowLeft', 'ArrowRight']) {
+    await page.keyboard.press(key)
+    await tick(page, 900)
+  }
+  const port = new URL(booth.address).port
+  await booth.kill()
+  await page.keyboard.press('ArrowLeft')
+  await tick(page, 900)
+  await booth.start(port)
+  // The queue's screen finds its line again, and catches up with what it missed.
+  await expect(queue.locator('.line.written, .line.off')).toHaveCount(3, { timeout: 15_000 })
+})

@@ -1,7 +1,7 @@
 package offscript.core
 
 /**
- * A run written down: the seed and every key press. It is all the booth needs to check a score, to show the best run of
+ * A run written down: the seed, and every move with its time. It is all the booth needs to check a score, to show the best run of
  * the day again on the stage, or to print the script.
  */
 data class Take(val seed: Int, val presses: List<Press>) {
@@ -23,7 +23,7 @@ data class Take(val seed: Int, val presses: List<Press>) {
             show.press(press.mark, press.at)
         }
         startActTwo(show)
-        show.advance(rules.endsAt + LONG_ENOUGH)
+        while (show.running) show.advance(show.now + LONG_ENOUGH)
         return show
     }
 
@@ -40,7 +40,7 @@ data class Take(val seed: Int, val presses: List<Press>) {
         private const val LONG_ENOUGH = 60_000
         private const val MOST_PRESSES = 400
 
-        fun of(show: Show): Take = Take(show.seed, show.presses)
+        fun of(show: Show): Take = Take(show.seed, show.presses.toList())
 
         /** Reads a run back, or returns null when the text is not one. */
         fun decode(text: String): Take? {

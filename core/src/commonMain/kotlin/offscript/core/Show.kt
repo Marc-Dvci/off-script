@@ -40,7 +40,7 @@ data class Beat(
     val letGo: Boolean get() = written && !caught
 }
 
-/** One key press: the mark and the time on the show's clock. */
+/** One move as it was made: the mark, and the time on the show's clock. */
 data class Press(val mark: Mark, val at: Int)
 
 /**
@@ -74,13 +74,15 @@ class Show(val seed: Int, val rules: Rules = Rules()) {
 
     /** The player presses a key. A press during a leap is kept and used on landing; the last one wins. */
     fun press(mark: Mark, at: Int): List<Beat> {
-        val before = advance(at)
+        // A key cannot be pressed before now, whatever the caller says.
+        val time = maxOf(at, now)
+        val before = advance(time)
         if (!running) return before
-        if (at < cue.opensAt) {
+        if (time < cue.opensAt) {
             queued = mark
             return before
         }
-        return before + finish(mark, at)
+        return before + finish(mark, time)
     }
 
     /** Moves the clock on, and returns every beat that ended by then. */
