@@ -164,8 +164,9 @@ class App(
             if (event.target is HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return@addEventListener
             val mark = KEYS[event.key.lowercase()]
             val typing = last.open && event.key.length == 1 && event.key != " "
-            if (event.repeat && !last.open) {
-                if (mark != null) event.preventDefault()
+            // A held key counts once. On the last page it may run through the letters, but never sign.
+            if (event.repeat && !(last.open && (mark == Mark.LEFT || mark == Mark.RIGHT))) {
+                if (mark != null || event.key == "Enter") event.preventDefault()
                 return@addEventListener
             }
             sound.wake()
@@ -286,6 +287,8 @@ class App(
         fun next(now: Double) {
             val seconds = (now - before) / 1000
             before = now
+            // Nobody saw the stage for a while, so whoever was playing has gone.
+            if (seconds > AWAY && (last.open || director.scene != Director.Scene.HOUSE)) leave()
             readPad()
             advance(seconds.coerceIn(0.0, .1))
             draw()
@@ -342,6 +345,9 @@ class App(
 
     private companion object {
         const val MOST_PIXELS = 2560.0 * 1440
+
+        /** Seconds a window can be hidden in the middle of a run. */
+        const val AWAY = 12.0
         val KEYS = mapOf(
             "arrowleft" to Mark.LEFT, "a" to Mark.LEFT, "1" to Mark.LEFT,
             "arrowdown" to Mark.MIDDLE, "arrowup" to Mark.MIDDLE, "s" to Mark.MIDDLE, "w" to Mark.MIDDLE, "2" to Mark.MIDDLE, " " to Mark.MIDDLE,

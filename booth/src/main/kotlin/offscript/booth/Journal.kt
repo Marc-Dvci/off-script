@@ -91,10 +91,12 @@ class Journal(private val folder: Path) : AutoCloseable {
                 write(next, number + 1)
                 folder.listDirectoryEntries("$ASIDE*").forEach { Files.delete(it) }
             }
-            else -> append("${number + 1} ${Ledger.encode(order)}\n")
+            else -> {
+                append("${number + 1} ${Ledger.encode(order)}\n")
+                number++
+                ledger = next
+            }
         }
-        number++
-        ledger = next
         return next
     }
 
@@ -128,6 +130,9 @@ class Journal(private val folder: Path) : AutoCloseable {
             it.force(true)
         }
         Files.move(fresh, whole, ATOMIC_MOVE, REPLACE_EXISTING)
+        // The new copy counts from this moment, even if clearing up after it fails.
+        number = upTo
+        ledger = next
         syncFolder()
         // From here on the old orders are ignored, because the copy is newer than all of them.
         Files.deleteIfExists(orders)

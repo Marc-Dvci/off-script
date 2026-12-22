@@ -99,3 +99,18 @@ test('a run goes on, and is saved, when the server is killed in the middle of it
   // The queue's screen finds its line again, and catches up with what it missed.
   await expect(queue.locator('.line.written, .line.off')).toHaveCount(3, { timeout: 15_000 })
 })
+
+test('a run signed while the server is away reaches the board, even if the window is closed first', async ({ page, context }) => {
+  await stage(page, booth)
+  await finish(page)
+  const port = new URL(booth.address).port
+  await booth.kill()
+  await page.keyboard.type('OFF')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.last .ask')).toHaveText('OFF, you are 1st today.')
+  await page.close()
+  await booth.start(port)
+  const next = await context.newPage()
+  await stage(next, booth)
+  await expect.poll(async () => (await (await next.request.get(`${booth.address}/booth/ledger`)).json()).board.credits.map((it: { name: string }) => it.name)).toEqual(['OFF'])
+})

@@ -33,6 +33,7 @@ class LastPage(
     private var at = 0
     private var step = Step.NAME
     private var idle = 0.0
+    private var age = 0.0
     private var signed = ""
 
     val open: Boolean get() = root != null
@@ -46,6 +47,7 @@ class LastPage(
         at = 0
         step = Step.NAME
         idle = 0.0
+        age = 0.0
         root = parent.add("section", "last page") {
             setAttribute("aria-label", "Your script")
             add("div", "copy") {
@@ -194,6 +196,7 @@ class LastPage(
 
     /** The three keys of the game are enough to sign. */
     fun press(mark: Mark) {
+        if (age < UNSEEN) return
         if (idle < 0) idle = 0.0
         when (step) {
             Step.NAME -> when (mark) {
@@ -217,6 +220,7 @@ class LastPage(
 
     /** A letter typed on a keyboard goes straight in. Returns false when the key means nothing here. */
     fun type(key: String): Boolean {
+        if (age < UNSEEN) return true
         if (step == Step.CONTACT) return true
         if (key == "Enter") {
             if (step == Step.NAME) {
@@ -246,11 +250,17 @@ class LastPage(
     fun update(seconds: Double) {
         if (!open) return
         idle += seconds
+        age += seconds
         val limit = when (step) {
             Step.NAME -> 25.0
             Step.CONTACT -> 40.0
             Step.BOARD -> 9.0
         }
         if (idle > limit) leave()
+    }
+
+    private companion object {
+        /** Seconds in which a key was still meant for the game. */
+        const val UNSEEN = .5
     }
 }

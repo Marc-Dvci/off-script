@@ -153,6 +153,16 @@ class ServerTest {
         assertEquals(1, journal.ledger.board.credits.size)
     }
 
+    /** The answer to the first copy was lost, and staff removed the run before the second one arrived. */
+    @Test
+    fun a_late_second_copy_of_an_order_does_not_bring_a_removed_player_back() {
+        val run = Ledger.encode(Order.Sign(Runs.credit("AAA", 1)))
+        assertEquals(200, post("/booth/orders?id=one", run))
+        assertEquals(200, post("/booth/orders?id=two", Ledger.encode(Order.Remove("AAA-1"))))
+        assertEquals(200, post("/booth/orders?id=one", run))
+        assertEquals(0, journal.ledger.board.credits.size)
+    }
+
     @Test
     fun messages_arrive_in_the_order_they_were_sent() {
         val heard = listen()

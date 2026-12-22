@@ -90,6 +90,24 @@ test('a held key counts once', async ({ page }) => {
   await page.keyboard.up('ArrowLeft')
 })
 
+test('a key held since the game does not sign the script', async ({ page }) => {
+  await open(page)
+  await begin(page)
+  await play(page)
+  await tick(page, 6500)
+  await play(page)
+  await page.keyboard.down('Enter')
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.down('Enter')
+    await tick(page, 100)
+  }
+  await expect(page.locator('.last .ask')).toHaveText('Played by')
+  expect(await page.evaluate(() => window.offScript.signed())).toBe(0)
+  await page.keyboard.up('Enter')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.last .ask')).toHaveText('AAA, you are 1st today.')
+})
+
 test('the board is still there after the browser is closed', async ({ page }) => {
   await open(page)
   await finish(page)

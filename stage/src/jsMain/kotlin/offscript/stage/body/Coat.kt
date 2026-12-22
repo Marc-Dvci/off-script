@@ -20,6 +20,7 @@ class Coat {
     private val rest = Array(count) { hanging(it / (COLUMNS * ROWS), it % COLUMNS, (it / COLUMNS) % ROWS) }
     private val links = mutableListOf<Link>()
     private var settled = false
+    private var lastStep = STEP
 
     /** Which way each point faces, for the air it pushes against. */
     private val facing = DoubleArray(count * 3)
@@ -90,7 +91,9 @@ class Coat {
     }
 
     private fun move(joints: Joints, pelvis: Frame, dt: Double) {
-        val keep = 1 - DRAG * dt
+        // The speed is kept as a distance per step, so a longer or shorter step carries more or less of it.
+        val keep = (1 - DRAG * dt) * dt / lastStep
+        lastStep = dt
         val pull = STIFF * dt * dt
         for (i in 0 until count) {
             val o = i * 3

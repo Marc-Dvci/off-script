@@ -120,6 +120,8 @@ test('staff can set the run to beat, remove a run and export the day', async ({ 
   const desk = await context.newPage()
   await desk.goto('/?view=staff')
   await expect(desk.locator('tbody tr')).toHaveCount(1)
+  await expect(desk.locator('.day li').first()).toHaveText(/^1 player\. The busiest hour was \d\d:00 to \d\d:00, with 1\.$/)
+  await expect(desk.locator('.hours li')).toHaveCount(1)
   await desk.getByRole('button', { name: 'Make it the run to beat' }).click()
   await expect(desk.getByRole('button', { name: 'To beat (undo)' })).toBeVisible()
   const download = desk.waitForEvent('download')

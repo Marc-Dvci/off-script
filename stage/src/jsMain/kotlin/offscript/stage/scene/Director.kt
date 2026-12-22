@@ -91,7 +91,8 @@ class Director(
     /** True when the player has no keyboard. */
     var touch = false
 
-    private class Later(val at: Double, val run: () -> Unit)
+    /** Something to do later in the scene. The end of a leap is done even when the act ends under it. */
+    private class Later(val at: Double, val whatever: Boolean, val run: () -> Unit)
 
     private val later = mutableListOf<Later>()
     private val copies = mutableListOf<Copy>()
@@ -172,13 +173,15 @@ class Director(
     // ---------------------------------------------------------------- scenes
 
     private fun enter(next: Scene) {
+        val unfinished = if (next == Scene.INTERVAL || next == Scene.CURTAIN) later.filter { it.whatever } else emptyList()
+        later.clear()
+        unfinished.mapTo(later) { Later(it.at - sceneTime, true, it.run) }
         scene = next
         sceneTime = 0.0
-        later.clear()
     }
 
-    private fun after(seconds: Double, run: () -> Unit) {
-        later += Later(sceneTime + seconds, run)
+    private fun after(seconds: Double, whatever: Boolean = false, run: () -> Unit) {
+        later += Later(sceneTime + seconds, whatever, run)
     }
 
     /** Nobody is playing: the performer dances, the light misses, the name of the game hangs in the haze. */
@@ -219,6 +222,7 @@ class Director(
         show = Show((dice.nextDouble() * Int.MAX_VALUE).toInt() xor (time * 1000).toInt(), rules)
         clock = 0.0
         told = -1
+        streak = 0
         words.jump(0.0)
         look.wordTint = Vec3(1.0, .93, .82)
         spotPower.jump(0.0)
@@ -292,29 +296,8 @@ class Director(
         eyeZ.target = 6.5
         lookY.target = 2.05
 
-        val seen = trail.takeLast(26)
-        val each = 1.55 / maxOf(1, seen.size)
-        // In the order they happened, in two rows, as on a plate by Marey: the back row first, then the front one.
-        val row = (seen.size + 1) / 2
-        val gap = (WIDEST / maxOf(1, row - 1)).coerceAtMost(.72)
-        var written = 0
+        after(.6) { hangLeaps(summary) }
         after(2.15) { words.target = 0.0 }
-        seen.forEachIndexed { i, (body, beat) ->
-            after(2.35 + i * each) {
-                val front = i >= row
-                val along = if (front) i - row else i
-                val length = if (front) seen.size - row else row
-                val x = (along - (length - 1) / 2.0) * gap * if (front) 1.0 else 1.18
-                val z = (if (front) -1.0 else -3.1) + .012 * along
-                val tint = if (beat.written) Vec3(1.0, .90, .74) else Vec3(.40, .52, .74)
-                copies += Copy(Ghost(body, x, z, if (front) .02 else .92, tint, if (beat.written) .74 else .30), null, 99.0)
-                if (beat.written) {
-                    written++
-                    sound.note(written)
-                    phones.target = (phones.target - phones.value * .5 / maxOf(1, summary.written)).coerceAtLeast(.02)
-                }
-            }
-        }
         after(2.35) {
             lettering.say("It wrote ${summary.written} of", "your ${summary.moves} moves.", size = 84.0, y = 150.0)
             words.target = 1.0
@@ -347,6 +330,32 @@ class Director(
             enter(Scene.PLAY)
             sound.tempo = 138.0
             sound.house(.5)
+        }
+    }
+
+    /** All the leaps of act one, one after the other, each where it belongs in the row. */
+    private fun hangLeaps(summary: Summary) {
+        val seen = trail.takeLast(26)
+        val each = 1.55 / maxOf(1, seen.size)
+        // In the order they happened, in two rows, as on a plate by Marey: the back row first, then the front one.
+        val row = (seen.size + 1) / 2
+        val gap = (WIDEST / maxOf(1, row - 1)).coerceAtMost(.72)
+        var written = 0
+        seen.forEachIndexed { i, (body, beat) ->
+            after(2.35 - .6 + i * each) {
+                val front = i >= row
+                val along = if (front) i - row else i
+                val length = if (front) seen.size - row else row
+                val x = (along - (length - 1) / 2.0) * gap * if (front) 1.0 else 1.18
+                val z = (if (front) -1.0 else -3.1) + .012 * along
+                val tint = if (beat.written) Vec3(1.0, .90, .74) else Vec3(.40, .52, .74)
+                copies += Copy(Ghost(body, x, z, if (front) .02 else .92, tint, if (beat.written) .74 else .30), null, 99.0)
+                if (beat.written) {
+                    written++
+                    sound.note(written)
+                    phones.target = (phones.target - phones.value * .5 / maxOf(1, summary.written)).coerceAtLeast(.02)
+                }
+            }
         }
     }
 
@@ -462,6 +471,7 @@ class Director(
         struckAt = time
         searching = false
         if (move == null) {
+            streak = 0
             dancer.flinch()
             pointAt(lightX, .06)
             spotPower.jump(1.3)
@@ -519,7 +529,7 @@ class Director(
                 cheer.target = (cheer.target + .09).coerceAtMost(1.0)
             }
         }
-        after(rules.travelMs / 1000.0) {
+        after(rules.travelMs / 1000.0, whatever = true) {
             if (live) sound.land(goingTo / 2)
             shake = maxOf(shake, .35)
             look.puffX = goingTo
@@ -528,7 +538,7 @@ class Director(
             tapes[move.ordinal] = maxOf(tapes[move.ordinal], .7)
         }
         if (live && beat.act == Act.ONE) {
-            after(.165) { if (scene == Scene.PLAY) trail += renderer.snapshot(dancer.joints, coat, mane, dancer.x) to beat }
+            after(.165, whatever = true) { trail += renderer.snapshot(dancer.joints, coat, mane, dancer.x) to beat }
         }
         if (side != 0) look.wind = side * .3
     }
@@ -569,14 +579,14 @@ class Director(
         }
         clock += dt * 1000
         if (presses.isNotEmpty()) {
-            // The best run of the day again, exactly as it was played.
-            if (show.phase == Phase.ACT_ONE && demoTold < presses.size && presses[demoTold].at >= rules.actTwoStartsAt) {
+            // The best run of the day again, exactly as it was played, with its waits.
+            show.advance(clock.toInt()).forEach { perform(it, live = false) }
+            if (show.phase == Phase.INTERVAL) {
                 clock = maxOf(clock, rules.actTwoStartsAt.toDouble())
+                show.raiseCurtain()
             }
             while (demoTold < presses.size && presses[demoTold].at <= clock) {
                 val press = presses[demoTold++]
-                if (press.at >= rules.actTwoStartsAt && show.phase == Phase.ACT_ONE) show.advance(rules.actTwoStartsAt)
-                if (show.phase == Phase.INTERVAL) show.raiseCurtain()
                 show.press(press.mark, press.at).forEach { perform(it, live = false) }
             }
             if (demoTold >= presses.size && clock > (presses.last().at + 2500)) demo = null
@@ -605,6 +615,11 @@ class Director(
         later.removeAll(ready)
         for (one in ready) one.run()
 
+        if (scene == Scene.LAST_PAGE) {
+            // The page covers the stage. Only the drummer has anything left to do.
+            sound.update()
+            return
+        }
         when (scene) {
             Scene.HOUSE -> {
                 val before = title

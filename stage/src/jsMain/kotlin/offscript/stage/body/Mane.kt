@@ -14,6 +14,7 @@ class Mane {
     private val now = Array(LINKS) { Vec3.ZERO }
     private val last = Array(LINKS) { Vec3.ZERO }
     private var settled = false
+    private var lastStep = 1.0 / 240
 
     val vertices = FloatArray(RINGS * SIDES * Coat.STRIDE)
     val indices: IntArray = triangles()
@@ -38,7 +39,8 @@ class Mane {
     }
 
     private fun move(head: Frame, chest: Frame, dt: Double) {
-        val keep = 1 - DRAG * dt
+        val keep = (1 - DRAG * dt) * dt / lastStep
+        lastStep = dt
         for (i in 2 until LINKS) {
             val p = now[i]
             now[i] = p + (p - last[i]) * keep + Vec3(0.0, -9.8 * dt * dt, 0.0)

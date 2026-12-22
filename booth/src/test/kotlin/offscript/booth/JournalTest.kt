@@ -12,6 +12,7 @@ import java.net.http.HttpResponse.BodyHandlers
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.appendText
+import kotlin.io.path.createDirectories
 import kotlin.io.path.createDirectory
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.exists
@@ -125,6 +126,21 @@ class JournalTest {
         orders.deleteExisting()
         it.give(run)
         assertEquals(1, it.ledger.board.credits.size)
+    }
+
+    /** The full copy is in place, and clearing up after it fails. */
+    @Test
+    fun a_run_signed_after_a_failure_halfway_is_still_there_tomorrow() {
+        journal {
+            it.give(Order.Sign(Runs.credit("AAA", 1)))
+            orders.deleteExisting()
+            orders.resolve("in the way").createDirectories()
+            assertFailsWith<IOException> { it.give(Order.Remove("AAA-1")) }
+            orders.resolve("in the way").deleteExisting()
+            orders.deleteExisting()
+            it.give(Order.Sign(Runs.credit("BBB", 2)))
+        }
+        assertEquals(listOf("BBB"), names())
     }
 
     @Test

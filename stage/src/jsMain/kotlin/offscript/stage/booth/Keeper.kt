@@ -7,7 +7,9 @@ import offscript.core.Ledger
 import offscript.core.Message
 import offscript.core.Order
 import org.w3c.dom.StorageEvent
+import kotlin.js.Date
 import kotlin.js.Promise
+import kotlin.random.Random
 
 /** Where the board and the settings are kept. */
 interface Keeper {
@@ -31,23 +33,24 @@ interface Wire {
 
 /** Everything in this browser: the board in its storage, the screens joined by a broadcast channel. No network needed. */
 class BrowserKeeper : Keeper {
-    override var ledger: Ledger = read()
+    override var ledger: Ledger = read(Ledger())
         private set
     private val listeners = mutableListOf<() -> Unit>()
 
     init {
         window.addEventListener("storage", {
             if ((it as StorageEvent).key == KEY) {
-                ledger = read()
+                ledger = read(ledger)
                 listeners.forEach { run -> run() }
             }
         })
     }
 
-    private fun read(): Ledger = runCatching { localStorage.getItem(KEY) }.getOrNull()?.let { Ledger.decode(it) } ?: Ledger()
+    private fun read(otherwise: Ledger): Ledger = runCatching { localStorage.getItem(KEY) }.getOrNull()?.let { Ledger.decode(it) } ?: otherwise
 
     override fun give(order: Order) {
-        ledger = ledger.after(order)
+        // Another window may have written since this one last looked.
+        ledger = read(ledger).after(order)
         // Storage can be full or forbidden. The day's board then lives as long as the window.
         runCatching { localStorage.setItem(KEY, Ledger.encode(ledger)) }
         listeners.forEach { it() }
@@ -82,19 +85,24 @@ class BoothKeeper(override var ledger: Ledger, private val address: String, even
     private val listeners = mutableListOf<() -> Unit>()
     private var line: Promise<Any?> = Promise.resolve(null)
     private var underway = 0
+    private var asked = 0
+    private val outbox = Outbox()
 
     init {
         events.addEventListener("ledger") { _: dynamic -> refresh() }
         // After a break in the line the ledger may have changed unheard.
         events.addEventListener("open") { _: dynamic -> refresh() }
+        // Orders the server never confirmed, from before this page was opened.
+        outbox.waiting.toList().forEach { post(it) }
     }
 
     /** Fetches the ledger, unless an order of this screen is still on its way: its own answer will bring a newer one. */
     private fun refresh() {
         if (underway > 0) return
+        val question = ++asked
         window.fetch(address).then { if (it.ok) it.text() else null }.then { body ->
             val fresh = body?.let { Ledger.decode(it.unsafeCast<String>()) }
-            if (fresh != null && underway == 0 && fresh != ledger) {
+            if (fresh != null && underway == 0 && question == asked && fresh != ledger) {
                 ledger = fresh
                 listeners.forEach { run -> run() }
             }
@@ -104,9 +112,13 @@ class BoothKeeper(override var ledger: Ledger, private val address: String, even
     override fun give(order: Order) {
         ledger = ledger.after(order)
         listeners.forEach { it() }
+        post(outbox.put(Ledger.encode(order)))
+    }
+
+    private fun post(letter: String) {
         underway++
-        val text = Ledger.encode(order)
-        line = line.then { deliver(text) }.then {
+        line = line.then { deliver(letter) }.then {
+            outbox.sent(letter)
             underway--
             refresh()
             null
@@ -118,11 +130,38 @@ class BoothKeeper(override var ledger: Ledger, private val address: String, even
     }
 }
 
+/** Orders on their way to the server, kept in this browser until it has answered, so that closing the page loses none. */
+private class Outbox {
+    val waiting: MutableList<String> = runCatching { localStorage.getItem(KEY) }.getOrNull()?.split('\n')?.filter { ' ' in it }.orEmpty().toMutableList()
+
+    /** Gives the order a name of its own, by which the server knows a second copy. */
+    fun put(order: String): String {
+        val letter = "${Date.now().toLong().toString(36)}${(Random.nextDouble() * 1e9).toInt().toString(36)} $order"
+        waiting += letter
+        keep()
+        return letter
+    }
+
+    fun sent(letter: String) {
+        waiting -= letter
+        keep()
+    }
+
+    private fun keep() {
+        runCatching { localStorage.setItem(KEY, waiting.joinToString("\n")) }
+    }
+
+    private companion object {
+        const val KEY = "off-script.outbox"
+    }
+}
+
 /** Sends an order until the server has answered, so that a run signed while the server restarts still gets on the board. */
-private fun deliver(order: String): Promise<Any?> = post("/booth/orders", order).then({ answer ->
+private fun deliver(letter: String): Promise<Any?> = post("/booth/orders?id=${letter.substringBefore(' ')}", letter.substringAfter(' ')).then({ answer ->
     val status = answer.asDynamic().status as Int
-    if (status >= 500) later(order) else Promise.resolve(answer)
-}, { later(order) }).unsafeCast<Promise<Any?>>()
+    if (status >= 400) console.warn("The booth server answered $status to an order")
+    if (status >= 500) later(letter) else Promise.resolve(answer)
+}, { later(letter) }).unsafeCast<Promise<Any?>>()
 
 private fun later(order: String): Promise<Any?> = Promise<Any?> { done, _ ->
     window.setTimeout({
@@ -132,7 +171,7 @@ private fun later(order: String): Promise<Any?> = Promise<Any?> { done, _ ->
 
 class BoothWire(private val events: dynamic) : Wire {
     private var line: Promise<Any?> = Promise.resolve(null)
-    private val self = (window.performance.now() * 1000).toInt().toString(36)
+    private val self = Random.nextInt(Int.MAX_VALUE).toString(36)
 
     override fun send(message: Message) {
         // One at a time, so that lines arrive in the order they were written.
@@ -161,16 +200,21 @@ private fun post(path: String, body: String): Promise<Any?> {
 /** Uses the booth server when it is the one serving this page, and the browser alone otherwise. */
 fun joinBooth(staff: Boolean, ready: (Keeper, Wire, onServer: Boolean) -> Unit) {
     fun alone() = ready(BrowserKeeper(), BrowserWire(), false)
+
+    // The server that sent this page is only away for a moment. A second board in the browser would never reach it.
+    fun again() {
+        window.setTimeout({ joinBooth(staff, ready) }, 1_000)
+    }
     // The booth server marks the page it serves.
     if (document.documentElement?.hasAttribute("data-booth") != true) return alone()
     val address = if (staff) "/booth/ledger?for=staff" else "/booth/ledger"
     window.fetch(address).then { answer -> if (answer.ok) answer.text() else null }.then({ body ->
         val ledger = body?.let { Ledger.decode(it.unsafeCast<String>()) }
         if (ledger == null) {
-            alone()
+            again()
         } else {
             val events = js("new EventSource('/booth/listen')")
             ready(BoothKeeper(ledger, address, events), BoothWire(events), true)
         }
-    }, { alone() })
+    }, { again() })
 }

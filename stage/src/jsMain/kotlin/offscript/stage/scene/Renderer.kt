@@ -108,12 +108,13 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
     fun draw(look: Look, joints: Joints, dress: Costume, time: Double, scale: Double) {
         val width = (canvas.element.width * scale).roundToInt().coerceAtLeast(64)
         val height = (canvas.element.height * scale).roundToInt().coerceAtLeast(64)
-        val s = size?.takeIf { it.width == width && it.height == height } ?: Sizes(width, height, canvas).also { fresh ->
+        val s = size?.takeIf { it.width == width && it.height == height } ?: run {
+            // The old ones go first: a small graphics card may not hold both.
             size?.let { old ->
                 canvas.release(*old.all().toTypedArray())
                 canvas.release(old.sharp)
             }
-            size = fresh
+            Sizes(width, height, canvas).also { size = it }
         }
         frame++
         val scene = Scene(look, joints, time, width.toDouble() / height)

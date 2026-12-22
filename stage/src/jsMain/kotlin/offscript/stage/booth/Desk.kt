@@ -2,8 +2,11 @@ package offscript.stage.booth
 
 import kotlinx.browser.document
 import offscript.core.Credit
+import offscript.core.DayReport
 import offscript.core.Order
 import offscript.core.Settings
+import offscript.core.report
+import offscript.core.sentences
 import offscript.stage.page.add
 import offscript.stage.page.empty
 import offscript.stage.page.grouped
@@ -15,6 +18,7 @@ import org.w3c.dom.HTMLTextAreaElement
 import org.w3c.dom.url.URL
 import org.w3c.files.Blob
 import org.w3c.files.BlobPropertyBag
+import kotlin.js.Date
 
 /** What the staff see: the day's board, the run to beat, the export and a few settings. */
 class Desk(parent: Element, private val keeper: Keeper, private val today: () -> String) {
@@ -54,15 +58,32 @@ class Desk(parent: Element, private val keeper: Keeper, private val today: () ->
         board.empty()
         val ledger = keeper.ledger.board
         val credits = ledger.on(today())
-        board.add("h2", text = "Today: ${credits.size} ${if (credits.size == 1) "player" else "players"}")
+        board.add("h2", text = "Today")
         if (credits.isEmpty()) {
             board.add("p", text = "Nobody has signed yet.")
             return
         }
+        inNumbers(ledger.report(today()) { Date(it.toDouble()).getHours() })
         board.add("table") {
             add("thead").add("tr") { for (name in listOf("", "Name", "Score", "Moves", "Written", "Habit", "")) add("th", text = name) }
             val body = add("tbody")
             credits.forEachIndexed { i, credit -> row(body, i + 1, credit, ledger.toBeat == credit.id) }
+        }
+    }
+
+    /** The day in a few sentences, and how many players each hour brought. */
+    private fun inNumbers(day: DayReport) = board.add("div", "day") {
+        add("ul") { for (sentence in day.sentences()) add("li", text = sentence) }
+        val most = day.hours.maxOf { it.players }
+        add("ol", "hours") {
+            setAttribute("aria-label", "Players in each hour")
+            for (hour in day.hours) {
+                add("li") {
+                    add("span", "count", "${hour.players}")
+                    add("span", "bar") { style.height = "${96 * hour.players / most}px" }
+                    add("span", "clock", "${hour.hour}:00")
+                }
+            }
         }
     }
 

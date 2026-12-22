@@ -367,7 +367,8 @@ class Dancer {
     var nerves = 0.0
 
     /** True while the performer is off the floor between two marks. */
-    val leaping: Boolean get() = time < travel
+    val leaping: Boolean get() = leapt && time < travel
+    private var leapt = false
 
     fun leap(from: Mark, to: Mark, caught: Boolean, seconds: Double, kind: Int = 0, show: Boolean = false) {
         val steps = to.ordinal - from.ordinal
@@ -376,6 +377,7 @@ class Dancer {
         play(if (steps < 0) whole.mirrored() else whole)
         toX = place(to)
         travel = seconds
+        leapt = true
     }
 
     fun flinch() = play(Choreography.flinch())
@@ -396,6 +398,7 @@ class Dancer {
         time = 0.0
         // Whatever comes next starts where the performer is: a leap that was cut short still ends on its mark.
         fromX = x
+        leapt = false
     }
 
     fun update(dt: Double) {

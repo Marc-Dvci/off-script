@@ -31,6 +31,11 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
     private val pulse = Executors.newSingleThreadScheduledExecutor { Thread(it).apply { isDaemon = true } }
     private val listeners = CopyOnWriteArrayList<Listener>()
 
+    /** The names of the latest orders, oldest first. */
+    private val done = object : LinkedHashSet<String>() {
+        override fun add(element: String) = super.add(element).also { if (size > REMEMBERED) remove(first()) }
+    }
+
     val port: Int get() = http.address.port
 
     init {
@@ -78,8 +83,11 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
     private fun order(exchange: HttpExchange) {
         if (!exchange.fromHere()) return reply(exchange, 403, "Only on the booth's own computer")
         val order = body(exchange)?.let { Ledger.decodeOrder(it) } ?: return reply(exchange, 400, "Not an order")
+        val id = exchange.requestURI.query.orEmpty().substringAfter("id=", "").take(40)
         // Changed and announced in one go, so that the screens never see an older board after a newer one.
         val after = synchronized(journal) {
+            // A second copy of an order whose answer was lost: doing it again could undo what came after it.
+            if (id in done) return reply(exchange, 200, "ok")
             val before = journal.ledger
             val next = try {
                 journal.give(order)
@@ -91,6 +99,7 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
                 // Only that it has changed: each screen fetches what it is allowed to see.
                 send("event: ledger\ndata: changed\n\n")
             }
+            if (next != null && id.isNotEmpty()) done += id
             next
         } ?: return reply(exchange, 507, "Could not save")
         if (order is Order.Sign && order.credit !in after.board.credits) return reply(exchange, 422, "This run does not check out")
@@ -180,6 +189,7 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
         const val MOST_BYTES = 256 * 1024
         const val WORKERS = 32
         const val MOST_WAITING = 400
+        const val REMEMBERED = 1000
         val ADDRESS = Regex("""\d{1,3}(\.\d{1,3}){3}""")
         val TYPES = mapOf(
             "html" to "text/html; charset=utf-8",
