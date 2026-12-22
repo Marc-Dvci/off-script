@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Marc-Dvci/off-script/actions/workflows/ci.yml/badge.svg)](https://github.com/Marc-Dvci/off-script/actions/workflows/ci.yml)
 [![Qodana](https://github.com/Marc-Dvci/off-script/actions/workflows/qodana.yml/badge.svg)](https://github.com/Marc-Dvci/off-script/actions/workflows/qodana.yml)
-![151 tests](https://img.shields.io/badge/tests-151-101114)
+![157 tests](https://img.shields.io/badge/tests-157-101114)
 ![Rules: 99% of lines covered](https://img.shields.io/badge/rules_covered-99%25-101114)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-101114)](LICENSE)
 
@@ -140,7 +140,7 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 | It keeps going: 137 runs in a row with nobody at the keys, memory steady at 5.7 MB | [`soak.mjs`](e2e/soak.mjs) |
 | It opens without a network after the first visit | [`game.spec.ts`](e2e/game.spec.ts) |
 
-151 tests: 96 on the rules, each run on the JVM and in JavaScript, 25 on the booth server, and 30 in a browser with real key presses. Eight of them play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
+157 tests: 96 on the rules, each run on the JVM and in JavaScript, 26 on the booth server, and 35 in a browser with real key presses. Eight of them play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
 
 ```
 ./gradlew check                                   # style, rules on both platforms, coverage floor, booth server

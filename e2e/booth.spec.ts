@@ -114,3 +114,31 @@ test('a run signed while the server is away reaches the board, even if the windo
   await stage(next, booth)
   await expect.poll(async () => (await (await next.request.get(`${booth.address}/booth/ledger`)).json()).board.credits.map((it: { name: string }) => it.name)).toEqual(['OFF'])
 })
+
+test('the orders of two windows wait side by side, and the queue\'s window leaves them alone', async ({ page, context }) => {
+  await stage(page, booth)
+  const desk = await context.newPage()
+  await desk.goto(`${booth.address}/?view=staff`)
+  await finish(page)
+  await context.route('**/booth/orders*', route => route.abort('connectionfailed'))
+  await page.keyboard.type('TWO')
+  await page.keyboard.press('Enter')
+  await desk.getByLabel(/Event name/).fill('Main hall')
+  await desk.getByLabel(/Event name/).blur()
+  const waiting = () => page.evaluate(() => Object.keys(localStorage).filter(it => it.startsWith('off-script.order.')).length)
+  await expect.poll(waiting).toBe(2)
+  await Promise.all([page.close(), desk.close()])
+  let sent = 0
+  await context.unroute('**/booth/orders*')
+  context.on('request', request => { if (request.url().includes('/booth/orders')) sent++ })
+  const queue = await context.newPage()
+  await queue.goto(`${booth.address}/?view=page`)
+  await queue.waitForTimeout(600)
+  expect(sent).toBe(0)
+  const next = await context.newPage()
+  await stage(next, booth)
+  await expect.poll(async () => {
+    const ledger = await (await next.request.get(`${booth.address}/booth/ledger`)).json()
+    return [ledger.board.credits.map((it: { name: string }) => it.name).join(), ledger.settings.event]
+  }).toEqual(['TWO', 'Main hall'])
+})

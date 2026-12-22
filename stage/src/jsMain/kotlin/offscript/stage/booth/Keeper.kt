@@ -81,21 +81,22 @@ class BrowserWire : Wire {
 }
 
 /** The booth server keeps the ledger in a file and passes messages on, so the two screens can be two computers. */
-class BoothKeeper(override var ledger: Ledger, private val address: String, events: dynamic) : Keeper {
+class BoothKeeper(override var ledger: Ledger, private val address: String, events: dynamic, sends: Boolean) : Keeper {
     private val listeners = mutableListOf<() -> Unit>()
     private var line: Promise<Any?> = Promise.resolve(null)
     private var underway = 0
     private var asked = 0
-    private val outbox = Outbox()
 
     init {
         events.addEventListener("ledger") { _: dynamic -> refresh() }
         // After a break in the line the ledger may have changed unheard.
         events.addEventListener("open") { _: dynamic -> refresh() }
         // Orders the server never confirmed, from before this page was opened.
-        outbox.waiting.toList().forEach { letter ->
-            Ledger.decodeOrder(letter.substringAfter(' '))?.let { ledger = ledger.after(it) }
-            post(letter)
+        if (sends) {
+            Outbox.waiting().forEach { letter ->
+                Ledger.decodeOrder(letter.substringAfter(' '))?.let { ledger = ledger.after(it) }
+                post(letter)
+            }
         }
     }
 
@@ -118,13 +119,13 @@ class BoothKeeper(override var ledger: Ledger, private val address: String, even
     override fun give(order: Order) {
         ledger = ledger.after(order)
         listeners.forEach { it() }
-        post(outbox.put(Ledger.encode(order)))
+        post(Outbox.put(Ledger.encode(order)))
     }
 
     private fun post(letter: String) {
         underway++
         line = line.then { deliver(letter) }.then {
-            outbox.sent(letter)
+            Outbox.sent(letter)
             underway--
             refresh()
             null
@@ -136,29 +137,28 @@ class BoothKeeper(override var ledger: Ledger, private val address: String, even
     }
 }
 
-/** Orders on their way to the server, kept in this browser until it has answered, so that closing the page loses none. */
-private class Outbox {
-    val waiting: MutableList<String> = runCatching { localStorage.getItem(KEY) }.getOrNull()?.split('\n')?.filter { ' ' in it }.orEmpty().toMutableList()
+/**
+ * Orders on their way to the server, kept in this browser until it has answered, so that closing the page loses none.
+ * Each has a place of its own, so that two windows never write over each other's.
+ */
+private object Outbox {
+    private const val PLACE = "off-script.order."
+
+    /** Oldest first: the names begin with the time. */
+    fun waiting(): List<String> = runCatching {
+        (0 until localStorage.length).mapNotNull { localStorage.key(it) }.filter { it.startsWith(PLACE) }.sorted()
+            .mapNotNull { key -> localStorage.getItem(key)?.let { "${key.removePrefix(PLACE)} $it" } }
+    }.getOrDefault(emptyList())
 
     /** Gives the order a name of its own, by which the server knows a second copy. */
     fun put(order: String): String {
-        val letter = "${Date.now().toLong().toString(36)}${(Random.nextDouble() * 1e9).toInt().toString(36)} $order"
-        waiting += letter
-        keep()
-        return letter
+        val name = "${Date.now().toLong().toString(36)}${(Random.nextDouble() * 1e9).toInt().toString(36)}"
+        runCatching { localStorage.setItem(PLACE + name, order) }
+        return "$name $order"
     }
 
     fun sent(letter: String) {
-        waiting -= letter
-        keep()
-    }
-
-    private fun keep() {
-        runCatching { localStorage.setItem(KEY, waiting.joinToString("\n")) }
-    }
-
-    private companion object {
-        const val KEY = "off-script.outbox"
+        runCatching { localStorage.removeItem(PLACE + letter.substringBefore(' ')) }
     }
 }
 
@@ -206,23 +206,23 @@ private fun post(path: String, body: String): Promise<Any?> {
 }
 
 /** Uses the booth server when it is the one serving this page, and the browser alone otherwise. */
-fun joinBooth(staff: Boolean, ready: (Keeper, Wire, onServer: Boolean) -> Unit) {
+fun joinBooth(view: String?, ready: (Keeper, Wire, onServer: Boolean) -> Unit) {
     fun alone() = ready(BrowserKeeper(), BrowserWire(), false)
 
     // The server that sent this page is only away for a moment. A second board in the browser would never reach it.
     fun again() {
-        window.setTimeout({ joinBooth(staff, ready) }, 1_000)
+        window.setTimeout({ joinBooth(view, ready) }, 1_000)
     }
     // The booth server marks the page it serves.
     if (document.documentElement?.hasAttribute("data-booth") != true) return alone()
-    val address = if (staff) "/booth/ledger?for=staff" else "/booth/ledger"
+    val address = if (view == "staff") "/booth/ledger?for=staff" else "/booth/ledger"
     window.fetch(address).then { answer -> if (answer.ok) answer.text() else null }.then({ body ->
         val ledger = body?.let { Ledger.decode(it.unsafeCast<String>()) }
         if (ledger == null) {
             again()
         } else {
             val events = js("new EventSource('/booth/listen')")
-            ready(BoothKeeper(ledger, address, events), BoothWire(events), true)
+            ready(BoothKeeper(ledger, address, events, sends = view != "page"), BoothWire(events), true)
         }
     }, { again() })
 }

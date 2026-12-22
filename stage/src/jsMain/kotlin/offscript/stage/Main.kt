@@ -22,7 +22,7 @@ private val SHADERS = listOf(
 
 fun main() {
     val options = URLSearchParams(window.location.search)
-    joinBooth(staff = options.get("view") == "staff") { keeper, wire, onServer ->
+    joinBooth(options.get("view")) { keeper, wire, onServer ->
         if (!onServer) keepOffline()
         when (options.get("view")) {
             "page" -> queueScreen(wire)

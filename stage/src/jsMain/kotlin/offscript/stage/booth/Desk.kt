@@ -57,13 +57,15 @@ class Desk(parent: Element, private val keeper: Keeper, private val today: () ->
     private fun refresh() {
         board.empty()
         val ledger = keeper.ledger.board
-        val credits = ledger.on(today())
+        // Asked once, so that midnight cannot fall between the two.
+        val day = today()
+        val credits = ledger.on(day)
         board.add("h2", text = "Today")
         if (credits.isEmpty()) {
             board.add("p", text = "Nobody has signed yet.")
             return
         }
-        inNumbers(ledger.report(today()) { Date(it.toDouble()).getHours() })
+        inNumbers(ledger.report(day) { Date(it.toDouble()).getHours() })
         board.add("table") {
             add("thead").add("tr") { for (name in listOf("", "Name", "Score", "Moves", "Written", "Habit", "")) add("th", text = name) }
             val body = add("tbody")
