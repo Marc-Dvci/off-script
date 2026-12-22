@@ -164,6 +164,12 @@ class ServerTest {
     }
 
     @Test
+    fun a_refused_run_is_refused_again() {
+        val run = Ledger.encode(Order.Sign(Runs.credit("AAA", 1).copy(score = 99_999)))
+        repeat(2) { assertEquals(422, post("/booth/orders?id=one", run)) }
+    }
+
+    @Test
     fun messages_arrive_in_the_order_they_were_sent() {
         val heard = listen()
         val sent = (0..<40).map { Message.Sealed(it, Act.ONE) }

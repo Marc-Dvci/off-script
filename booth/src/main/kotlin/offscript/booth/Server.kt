@@ -31,9 +31,9 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
     private val pulse = Executors.newSingleThreadScheduledExecutor { Thread(it).apply { isDaemon = true } }
     private val listeners = CopyOnWriteArrayList<Listener>()
 
-    /** The names of the latest orders, oldest first. */
-    private val done = object : LinkedHashSet<String>() {
-        override fun add(element: String) = super.add(element).also { if (size > REMEMBERED) remove(first()) }
+    /** What the latest orders were answered, by their names. */
+    private val answers = object : LinkedHashMap<String, Pair<Int, String>>() {
+        override fun removeEldestEntry(eldest: Map.Entry<String, Pair<Int, String>>) = size > REMEMBERED
     }
 
     val port: Int get() = http.address.port
@@ -85,25 +85,28 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
         val order = body(exchange)?.let { Ledger.decodeOrder(it) } ?: return reply(exchange, 400, "Not an order")
         val id = exchange.requestURI.query.orEmpty().substringAfter("id=", "").take(40)
         // Changed and announced in one go, so that the screens never see an older board after a newer one.
-        val after = synchronized(journal) {
-            // A second copy of an order whose answer was lost: doing it again could undo what came after it.
-            if (id in done) return reply(exchange, 200, "ok")
+        val answer = synchronized(journal) {
+            // A second copy of an order whose answer was lost gets the same answer. Doing it again could undo what came after it.
+            answers[id]?.let { return@synchronized it }
             val before = journal.ledger
-            val next = try {
+            val saved = try {
                 journal.give(order)
+                true
             } catch (problem: IOException) {
                 System.err.println("Could not save: ${problem.message}")
-                null
+                false
             }
-            if (next != null && next != before) {
-                // Only that it has changed: each screen fetches what it is allowed to see.
-                send("event: ledger\ndata: changed\n\n")
-            }
-            if (next != null && id.isNotEmpty()) done += id
-            next
-        } ?: return reply(exchange, 507, "Could not save")
-        if (order is Order.Sign && order.credit !in after.board.credits) return reply(exchange, 422, "This run does not check out")
-        reply(exchange, 200, "ok")
+            // What counts is the journal: it may have taken the order and failed only at clearing up.
+            val after = journal.ledger
+            // Only that it has changed: each screen fetches what it is allowed to see.
+            if (after != before) send("event: ledger\ndata: changed\n\n")
+            when {
+                !saved && after == before -> 507 to "Could not save"
+                order is Order.Sign && order.credit !in after.board.credits -> 422 to "This run does not check out"
+                else -> 200 to "ok"
+            }.also { if (id.isNotEmpty() && it.first != 507) answers[id] = it }
+        }
+        reply(exchange, answer.first, answer.second)
     }
 
     private fun say(exchange: HttpExchange) {

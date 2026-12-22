@@ -93,7 +93,10 @@ class BoothKeeper(override var ledger: Ledger, private val address: String, even
         // After a break in the line the ledger may have changed unheard.
         events.addEventListener("open") { _: dynamic -> refresh() }
         // Orders the server never confirmed, from before this page was opened.
-        outbox.waiting.toList().forEach { post(it) }
+        outbox.waiting.toList().forEach { letter ->
+            Ledger.decodeOrder(letter.substringAfter(' '))?.let { ledger = ledger.after(it) }
+            post(letter)
+        }
     }
 
     /** Fetches the ledger, unless an order of this screen is still on its way: its own answer will bring a newer one. */
@@ -106,7 +109,10 @@ class BoothKeeper(override var ledger: Ledger, private val address: String, even
                 ledger = fresh
                 listeners.forEach { run -> run() }
             }
-        }.catch { }
+        }.catch {
+            window.setTimeout({ refresh() }, 2_000)
+            Unit
+        }
     }
 
     override fun give(order: Order) {
@@ -194,6 +200,8 @@ class BoothWire(private val events: dynamic) : Wire {
 private fun post(path: String, body: String): Promise<Any?> {
     val options = js("({method: 'POST'})")
     options.body = body
+    // A request that hangs counts as lost, so that it cannot hold up the ones behind it.
+    if (js("typeof AbortSignal.timeout === 'function'").unsafeCast<Boolean>()) options.signal = js("AbortSignal.timeout(8000)")
     return window.fetch(path, options.unsafeCast<org.w3c.fetch.RequestInit>())
 }
 

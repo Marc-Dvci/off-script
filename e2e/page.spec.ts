@@ -78,6 +78,17 @@ test('a window that opens while a line is written shows its bar', async ({ page,
   await expect(queue.locator('.line').last().locator('.word')).toHaveClass(/sealed/)
 })
 
+test('a window that opens in act two says so', async ({ page, context }) => {
+  await open(page)
+  await begin(page)
+  await play(page)
+  while ((await scene(page)) !== 'PLAY') await tick(page, 100)
+  await tick(page, 100)
+  const queue = await context.newPage()
+  await queue.goto('/?view=page')
+  await expect(queue.locator('.folio .act')).toHaveText('ACT TWO')
+})
+
 test('a wait does not tell the other screen what the machine expected', async ({ page }) => {
   await open(page)
   await page.evaluate(() => {
@@ -110,6 +121,32 @@ test('the board starts empty after midnight, without a touch', async ({ page }) 
   await page.clock.setSystemTime(new Date(2027, 2, 10, 0, 1))
   await tick(page, 25_000)
   await expect(page.locator('.page .nobody')).toBeVisible()
+})
+
+test('the newest name is on the queue\'s screen, however long the board', async ({ page, context }) => {
+  await open(page)
+  await finish(page)
+  await page.keyboard.type('NEW')
+  await page.keyboard.press('Enter')
+  // Twenty better runs, signed before.
+  await page.evaluate(() => {
+    const ledger = JSON.parse(localStorage.getItem('off-script.ledger')!)
+    const last = ledger.board.credits[0]
+    ledger.board.credits = [...Array.from({ length: 20 }, (_, i) => ({ ...last, id: `run${i}`, name: 'TOP', score: last.score + 100 + i })), last]
+    localStorage.setItem('off-script.ledger', JSON.stringify(ledger))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'off-script.ledger' }))
+  })
+  await tick(page, 9500)
+  const queue = await context.newPage()
+  for (const size of [{ width: 1920, height: 1080 }, { width: 800, height: 600 }, { width: 700, height: 1000 }]) {
+    await queue.setViewportSize(size)
+    await queue.goto('/?view=page')
+    const newest = queue.locator('.cast li.new')
+    await expect(newest.locator('.who')).toHaveText('NEW')
+    const [name, board] = await Promise.all([newest.boundingBox(), queue.locator('.cast').boundingBox()])
+    expect(name!.y + name!.height).toBeLessThanOrEqual(board!.y + board!.height + 1)
+    expect(await queue.locator('.cast li').count()).toBeGreaterThan(3)
+  }
 })
 
 test('staff can set the run to beat, remove a run and export the day', async ({ page, context }) => {

@@ -20,6 +20,7 @@ class Page(parent: Element) {
     private val cast: HTMLElement
     private val lines = mutableMapOf<Int, Line>()
     private val beats = mutableListOf<Beat>()
+    private var shown: Message.House? = null
 
     init {
         val folio = root.add("header", "folio")
@@ -38,6 +39,7 @@ class Page(parent: Element) {
         val right = tally.add("div", "redder")
         off = right.add("b", text = "0")
         right.add("span", text = "off script")
+        window.addEventListener("resize", { fillBoard() })
     }
 
     fun hear(message: Message) {
@@ -135,7 +137,17 @@ class Page(parent: Element) {
     private fun house(message: Message.House) {
         state("house")
         act.textContent = message.event
-        castList(cast, message.board, message.day, message.newest, rows = 8)
+        shown = message
+        fillBoard()
+    }
+
+    /** As many names as this screen has room for. The newest one is always among them. */
+    private fun fillBoard() {
+        val house = shown ?: return
+        for (rows in 10 downTo 3) {
+            castList(cast, house.board, house.day, house.newest, rows)
+            if (cast.scrollHeight <= cast.clientHeight) return
+        }
     }
 
     companion object {

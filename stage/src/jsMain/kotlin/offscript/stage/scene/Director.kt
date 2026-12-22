@@ -85,6 +85,8 @@ class Director(
     /** True when a line is written and the player has not answered yet. */
     val waiting: Boolean get() = scene == Scene.PLAY && clock >= show.cue.opensAt
 
+    val act: Act get() = show.cue.act
+
     /** The line that is written and not answered yet, for a screen that opens in the middle of a run. */
     val sealed: Message.Sealed? get() = if (waiting) Message.Sealed(show.cue.index, show.cue.act) else null
 
@@ -580,16 +582,21 @@ class Director(
         clock += dt * 1000
         if (presses.isNotEmpty()) {
             // The best run of the day again, exactly as it was played, with its waits.
-            show.advance(clock.toInt()).forEach { perform(it, live = false) }
-            if (show.phase == Phase.INTERVAL) {
-                clock = maxOf(clock, rules.actTwoStartsAt.toDouble())
-                show.raiseCurtain()
+            fun until(time: Int) {
+                show.advance(time).forEach { perform(it, live = false) }
+                if (show.phase == Phase.INTERVAL) {
+                    clock = maxOf(clock, rules.actTwoStartsAt.toDouble())
+                    show.raiseCurtain()
+                }
             }
+            // Each press at its own moment first, and only then the time since the last picture.
             while (demoTold < presses.size && presses[demoTold].at <= clock) {
                 val press = presses[demoTold++]
+                if (press.at >= rules.actTwoStartsAt && show.phase == Phase.ACT_ONE) until(rules.actTwoStartsAt)
                 show.press(press.mark, press.at).forEach { perform(it, live = false) }
             }
-            if (demoTold >= presses.size && clock > (presses.last().at + 2500)) demo = null
+            until(clock.toInt())
+            if (demoTold >= presses.size && !show.running && clock > (presses.last().at + 2500)) demo = null
             return
         }
         demoNext -= dt

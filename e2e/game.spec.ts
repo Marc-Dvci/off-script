@@ -108,6 +108,26 @@ test('a key held since the game does not sign the script', async ({ page }) => {
   await expect(page.locator('.last .ask')).toHaveText('AAA, you are 1st today.')
 })
 
+test('a tap or a held arrow as the page appears does not touch the signature', async ({ page }) => {
+  await open(page)
+  await begin(page)
+  await play(page)
+  await tick(page, 6500)
+  await play(page)
+  await page.keyboard.down('ArrowRight')
+  while ((await scene(page)) !== 'LAST_PAGE') await tick(page, 50)
+  await page.getByRole('button', { name: 'Sign the script' }).click({ force: true })
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.down('ArrowRight')
+    await tick(page, 100)
+  }
+  await expect(page.locator('.letter .sort')).toHaveText(['A', 'A', 'A'])
+  await expect(page.locator('.last .ask')).toHaveText('Played by')
+  await page.keyboard.up('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.letter.on .sort')).toHaveText('B')
+})
+
 test('the board is still there after the browser is closed', async ({ page }) => {
   await open(page)
   await finish(page)
@@ -115,6 +135,31 @@ test('the board is still there after the browser is closed', async ({ page }) =>
   await page.keyboard.press('Enter')
   await open(page, '&view=both')
   await expect(page.locator('.page .cast li .who')).toHaveText('ZED')
+})
+
+test('pictures at almost the same moment do not tear the costume', async ({ page }) => {
+  await open(page)
+  await begin(page)
+  const darkest = () => page.evaluate(() => {
+    window.offScript.draw()
+    const canvas = document.querySelector('canvas')!
+    const small = Object.assign(document.createElement('canvas'), { width: 64, height: 40 })
+    const pen = small.getContext('2d')!
+    pen.drawImage(canvas, 0, 0, 64, 40)
+    const pixels = pen.getImageData(0, 0, 64, 40).data
+    let black = 0
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] + pixels[i + 1] + pixels[i + 2] === 0) black++
+    return black
+  })
+  for (let move = 0; move < 8; move++) {
+    await page.keyboard.press(move % 2 ? 'ArrowLeft' : 'ArrowRight')
+    for (let i = 0; i < 40; i++) {
+      await tick(page, 16)
+      await tick(page, 0.000001)
+    }
+    // A sum that ran away turns whole blocks of the picture pure black, which the grain of the film never is.
+    expect(await darkest()).toBeLessThan(40)
+  }
 })
 
 test('the game runs by its own clock, with sound', async ({ page }) => {

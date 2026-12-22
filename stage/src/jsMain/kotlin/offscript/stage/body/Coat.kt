@@ -3,6 +3,7 @@ package offscript.stage.body
 import offscript.stage.gl.Frame
 import offscript.stage.gl.Vec3
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -78,6 +79,8 @@ class Coat {
     }
 
     fun step(joints: Joints, seconds: Double) {
+        // Two pictures at almost the same moment: nothing has had time to move.
+        if (settled && seconds < SHORTEST) return
         val pelvis = joints.frames[Bone.PELVIS.ordinal]
         if (!settled) {
             for (i in 0 until count) store(now, i, pelvis.point(rest[i])).also { store(last, i, load(now, i)) }
@@ -87,12 +90,17 @@ class Coat {
         val steps = (seconds / STEP).toInt().coerceIn(1, 12)
         val dt = seconds / steps
         repeat(steps) { move(joints, pelvis, dt) }
+        // Should the sums ever run away, the coat hangs straight again. A booth runs all day.
+        if (now.any { !it.isFinite() || abs(it) > FARTHEST }) {
+            settled = false
+            return step(joints, 0.0)
+        }
         shade()
     }
 
     private fun move(joints: Joints, pelvis: Frame, dt: Double) {
         // The speed is kept as a distance per step, so a longer or shorter step carries more or less of it.
-        val keep = (1 - DRAG * dt) * dt / lastStep
+        val keep = (1 - DRAG * dt) * (dt / lastStep).coerceIn(.5, 2.0)
         lastStep = dt
         val pull = STIFF * dt * dt
         for (i in 0 until count) {
@@ -323,6 +331,10 @@ class Coat {
         private const val WRAP = 1.92
         private const val STEP = 1.0 / 240
         private const val PASSES = 5
+
+        /** Seconds, and metres from the middle of the stage. */
+        internal const val SHORTEST = .001
+        private const val FARTHEST = 20.0
         private const val DRAG = 1.9
 
         /** Air resistance. */

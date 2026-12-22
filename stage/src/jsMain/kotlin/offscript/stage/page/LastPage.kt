@@ -38,6 +38,10 @@ class LastPage(
 
     val open: Boolean get() = root != null
 
+    /** True once a key has been pressed for this page. Until then a held one still belongs to the game. */
+    var touched = false
+        private set
+
     fun show(run: Show) {
         close()
         val sum = Summary.of(run.beats)
@@ -48,6 +52,7 @@ class LastPage(
         step = Step.NAME
         idle = 0.0
         age = 0.0
+        touched = false
         root = parent.add("section", "last page") {
             setAttribute("aria-label", "Your script")
             add("div", "copy") {
@@ -127,6 +132,7 @@ class LastPage(
     private fun name() = letters.map { Initials.ALPHABET[it] }.joinToString("")
 
     private fun confirmName() {
+        if (age < UNSEEN) return
         idle = 0.0
         if (!Initials.allowed(name())) {
             val hint = panel().querySelector(".hint")!!
@@ -165,7 +171,8 @@ class LastPage(
         }
         field.onkeydown = {
             idle = 0.0
-            if (it.key == "Enter") done.click()
+            // A held Enter is still the one that confirmed the name.
+            if (it.key == "Enter" && !it.repeat) done.click()
         }
         field.focus()
     }
@@ -197,6 +204,7 @@ class LastPage(
     /** The three keys of the game are enough to sign. */
     fun press(mark: Mark) {
         if (age < UNSEEN) return
+        touched = true
         if (idle < 0) idle = 0.0
         when (step) {
             Step.NAME -> when (mark) {

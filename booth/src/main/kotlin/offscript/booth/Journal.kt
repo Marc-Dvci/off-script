@@ -39,6 +39,9 @@ class Journal(private val folder: Path) : AutoCloseable {
     private val lock: FileChannel = FileChannel.open(folder.resolve("in-use"), CREATE, WRITE)
     private var number = 0L
 
+    /** True when half a line may be left at the end of the orders. */
+    private var spoiled = false
+
     @Volatile
     var ledger: Ledger
         private set
@@ -91,7 +94,9 @@ class Journal(private val folder: Path) : AutoCloseable {
                 write(next, number + 1)
                 folder.listDirectoryEntries("$ASIDE*").forEach { Files.delete(it) }
             }
-            else -> {
+            else -> if (spoiled) {
+                write(next, number + 1)
+            } else {
                 append("${number + 1} ${Ledger.encode(order)}\n")
                 number++
                 ledger = next
@@ -110,7 +115,7 @@ class Journal(private val folder: Path) : AutoCloseable {
                 file.fd.sync()
             } catch (problem: IOException) {
                 // Half a line would spoil the next one.
-                runCatching { file.setLength(before) }
+                spoiled = runCatching { file.setLength(before) }.isFailure
                 throw problem
             }
         }
@@ -136,6 +141,7 @@ class Journal(private val folder: Path) : AutoCloseable {
         syncFolder()
         // From here on the old orders are ignored, because the copy is newer than all of them.
         Files.deleteIfExists(orders)
+        spoiled = false
         syncFolder()
     }
 

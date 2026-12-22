@@ -24,6 +24,7 @@ class Mane {
     }
 
     fun step(joints: Joints, seconds: Double) {
+        if (settled && seconds < Coat.SHORTEST) return
         val head = joints.frames[Bone.HEAD.ordinal]
         val chest = joints.frames[Bone.CHEST.ordinal]
         if (!settled) {
@@ -35,11 +36,15 @@ class Mane {
         }
         val steps = (seconds * 240).toInt().coerceIn(1, 12)
         repeat(steps) { move(head, chest, seconds / steps) }
+        if (now.any { !it.length.isFinite() || it.length > 20.0 }) {
+            settled = false
+            return step(joints, 0.0)
+        }
         draw(head)
     }
 
     private fun move(head: Frame, chest: Frame, dt: Double) {
-        val keep = (1 - DRAG * dt) * dt / lastStep
+        val keep = (1 - DRAG * dt) * (dt / lastStep).coerceIn(.5, 2.0)
         lastStep = dt
         for (i in 2 until LINKS) {
             val p = now[i]

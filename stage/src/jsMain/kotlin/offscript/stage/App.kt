@@ -115,7 +115,7 @@ class App(
     /** Another screen has just opened: tells it where the show is. */
     private fun welcome() {
         if (director.scene == Director.Scene.HOUSE || last.open) return house()
-        wire.send(Message.SoFar(beats.lastOrNull()?.act ?: Act.ONE, beats.toList()))
+        wire.send(Message.SoFar(director.act, beats.toList()))
         director.sealed?.let(wire::send)
     }
 
@@ -165,7 +165,7 @@ class App(
             val mark = KEYS[event.key.lowercase()]
             val typing = last.open && event.key.length == 1 && event.key != " "
             // A held key counts once. On the last page it may run through the letters, but never sign.
-            if (event.repeat && !(last.open && (mark == Mark.LEFT || mark == Mark.RIGHT))) {
+            if (event.repeat && !(last.open && last.touched && (mark == Mark.LEFT || mark == Mark.RIGHT))) {
                 if (mark != null || event.key == "Enter") event.preventDefault()
                 return@addEventListener
             }
