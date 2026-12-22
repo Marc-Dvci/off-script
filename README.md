@@ -81,7 +81,7 @@ One reading takes a few millionths of a second, on the player's own computer. [T
 
 Points come only from moves the machine did not write, so being quick helps and being quick in a pattern does not. Act two counts double.
 
-At the end you are told a habit only when luck does not explain it. Of 1,000 players who choose by luck, at most 50 are told one.
+At the end you are told a habit only when luck does not explain it. Of 1,000 players who choose by luck, 18 to 30 are told one.
 
 ## How it is built
 
