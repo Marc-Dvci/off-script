@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test'
-import { begin, finish, open, play, scene, tick } from './show'
+import { expect } from '@playwright/test'
+import { begin, finish, open, play, scene, test, tick } from './show'
 
 test('a run goes from the title to the board and back to the title', async ({ page }) => {
-  const problems = await open(page)
+  await open(page)
   expect(await scene(page)).toBe('HOUSE')
   await finish(page)
   const score = (await page.locator('.last .total').textContent())!.replace(/\D+$/, '')
@@ -15,7 +15,6 @@ test('a run goes from the title to the board and back to the title', async ({ pa
   expect(await scene(page)).toBe('HOUSE')
   await expect(page.locator('.last')).toHaveCount(0)
   await page.evaluate(() => window.offScript.draw())
-  expect(problems).toEqual([])
 })
 
 test('three keys are enough to play and to sign', async ({ page }) => {
@@ -98,6 +97,12 @@ test('the board is still there after the browser is closed', async ({ page }) =>
   await page.keyboard.press('Enter')
   await open(page, '&view=both')
   await expect(page.locator('.page .cast li .who')).toHaveText('ZED')
+})
+
+test('the game runs by its own clock, with sound', async ({ page }) => {
+  await page.goto('/?view=both&understudy=3')
+  await expect.poll(() => page.evaluate(() => window.offScript?.scene()), { timeout: 20_000 }).toBe('PLAY')
+  await expect(page.locator('.page .line.written, .page .line.off').nth(3)).toBeVisible({ timeout: 20_000 })
 })
 
 test('the game opens without a network after the first visit', async ({ page, context }) => {

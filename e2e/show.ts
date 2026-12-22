@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, test as base, type Page } from '@playwright/test'
 
 declare global {
   interface Window {
@@ -6,18 +6,25 @@ declare global {
   }
 }
 
+/** Every test also fails on an error in any window it opened. [expected] names the ones a test causes on purpose. */
+export const test = base.extend<{ expected: RegExp | null; clean: void }>({
+  expected: [null, { option: true }],
+  clean: [async ({ context, expected }, use) => {
+    const problems: string[] = []
+    const note = (text: string) => { if (!expected?.test(text)) problems.push(text) }
+    context.on('weberror', error => note(String(error.error())))
+    context.on('console', message => { if (message.type() === 'error' || message.text().includes('GL_INVALID')) note(message.text()) })
+    await use()
+    expect(problems).toEqual([])
+  }, { auto: true }],
+})
+
 export const KEYS = ['ArrowLeft', 'ArrowDown', 'ArrowRight']
 
 /** Opens the stage with a clock that only moves when the test says so. */
 export async function open(page: Page, options = '') {
-  const problems: string[] = []
-  page.on('pageerror', error => problems.push(String(error)))
-  page.on('console', message => {
-    if (message.type() === 'error' || message.text().includes('GL_INVALID')) problems.push(message.text())
-  })
   await page.goto(`/?clock=manual&sound=off${options}`)
   await page.waitForFunction(() => window.offScript !== undefined)
-  return problems
 }
 
 export const tick = (page: Page, ms: number) => page.evaluate(time => window.offScript.tick(time), ms)

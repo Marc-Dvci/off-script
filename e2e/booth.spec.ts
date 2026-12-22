@@ -1,9 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
-import { begin, finish, tick } from './show'
+import { expect, type Page } from '@playwright/test'
+import { begin, finish, test, tick } from './show'
 
 // The booth as it runs at an event: the jar itself, and a browser window for each screen.
 const jar = join(import.meta.dirname, '../booth/build/libs/off-script-booth.jar')
@@ -31,6 +31,11 @@ class Booth {
     this.program!.kill('SIGKILL')
     await gone
   }
+
+  async close() {
+    await this.kill()
+    rmSync(this.data, { recursive: true, force: true, maxRetries: 5 })
+  }
 }
 
 async function stage(page: Page, booth: Booth) {
@@ -38,10 +43,14 @@ async function stage(page: Page, booth: Booth) {
   await page.waitForFunction(() => window.offScript !== undefined)
 }
 
-const booth = new Booth()
-test.beforeEach(() => booth.start())
-test.afterEach(() => booth.kill())
-test.describe.configure({ mode: 'serial' })
+let booth: Booth
+// Each test ends by killing the server while its screens are still open.
+test.use({ expected: /ERR_(CONNECTION|INCOMPLETE|EMPTY|NETWORK)/ })
+test.beforeEach(async () => {
+  booth = new Booth()
+  await booth.start()
+})
+test.afterEach(() => booth.close())
 
 test('the queue follows from its own window, and the board reaches it', async ({ page, browser }) => {
   const queue = await (await browser.newContext()).newPage()

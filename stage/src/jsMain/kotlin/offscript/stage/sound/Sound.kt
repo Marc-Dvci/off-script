@@ -1,7 +1,9 @@
 package offscript.stage.sound
 
+import kotlinx.browser.window
 import offscript.core.Dice
 import org.khronos.webgl.Float32Array
+import org.khronos.webgl.get
 import org.khronos.webgl.set
 import kotlin.math.PI
 import kotlin.math.exp
@@ -36,6 +38,34 @@ class Sound {
             if (context != null) master.gain.setTargetAtTime(value, context.currentTime, .05)
         }
 
+    /** When each clap falls, how loud it is, and its pitch. */
+    private val hands = List(420) { Triple(dice.nextDouble().pow(1.4) * 3.0, .25 + .75 * dice.nextDouble(), 700 + 1500 * dice.nextDouble()) }
+        .sortedBy { it.first }
+
+    /** One sound: its length, its channels, and what goes into them. */
+    private class Recipe(val name: String, val seconds: Double, val channels: Int, val fill: (channel: Int, into: Float32Array) -> Unit)
+
+    private val recipes = mutableListOf<Recipe>()
+    private val ready = mutableMapOf<String, List<Float32Array>>()
+
+    init {
+        write()
+        prepare()
+    }
+
+    /** Works the sounds out one by one while the title shows, so that the first key of the day answers at once. */
+    private fun prepare() {
+        val next = recipes.firstOrNull { it.name !in ready } ?: return
+        window.setTimeout({
+            cook(next)
+            prepare()
+        }, 30)
+    }
+
+    private fun cook(recipe: Recipe) = ready.getOrPut(recipe.name) {
+        List(recipe.channels) { channel -> Float32Array((recipe.seconds * RATE).toInt()).also { recipe.fill(channel, it) } }
+    }
+
     /** Browsers only allow sound after a key or a click, so the first one calls this. */
     fun wake() {
         if (context == null) build()
@@ -66,15 +96,38 @@ class Sound {
         press.connect(limit)
         limit.connect(room)
         room.connect(c.destination)
+        for (recipe in recipes) made[recipe.name] = buffer(cook(recipe))
         dry = c.createGain()
         dry.connect(master)
         hall = c.createConvolver()
-        hall.buffer = buffer(2.6, 2) { t, _ -> noise() * exp(-t * 2.7) * (1 - exp(-t * 90)) * .5 }
+        hall.buffer = made.getValue("hall")
         val far = c.createGain()
         far.gain.value = .55
         hall.connect(far)
         far.connect(master)
 
+        val air = c.createBufferSource()
+        air.buffer = made.getValue("air")
+        air.loop = true
+        murmur = c.createGain()
+        murmur.gain.value = 0
+        for ((f, q, g) in listOf(Triple(420.0, .9, .8), Triple(980.0, 1.4, .35), Triple(2300.0, 1.8, .10))) {
+            val filter = c.createBiquadFilter()
+            filter.type = "bandpass"
+            filter.frequency.value = f
+            filter.Q.value = q
+            val level = c.createGain()
+            level.gain.value = g
+            air.connect(filter)
+            filter.connect(level)
+            level.connect(murmur)
+        }
+        murmur.connect(hall)
+        murmur.connect(dry)
+        air.start()
+    }
+
+    private fun write() {
         make("clunk", .22) { t, _ -> noise() * exp(-t * 210) * .8 + sin(2 * PI * (62 * t + 5 * (1 - exp(-t * 40)))) * exp(-t * 24) }
         make("land", .30) { t, _ -> sin(2 * PI * (46 * t + 3.2 * (1 - exp(-t * 34)))) * exp(-t * 17) + noise() * exp(-t * 70) * .25 }
         make("kick", .32) { t, _ -> sin(2 * PI * (44 * t + 4.6 * (1 - exp(-t * 46)))) * exp(-t * 13) }
@@ -111,64 +164,42 @@ class Sound {
         }
         make("gong", 2.6) { t, _ ->
             var sum = 0.0
-            for ((f, a, d) in listOf(Triple(55.0, 1.0, 1.3), Triple(82.6, .7, 1.8), Triple(110.7, .5, 2.4), Triple(164.0, .35, 3.4), Triple(233.0, .22, 5.0))) {
+            for ((f, a, d) in PARTIALS) {
                 sum += a * sin(2 * PI * f * t + .6 * sin(2 * PI * 3.1 * t) * exp(-t * 3)) * exp(-t * d)
             }
             tanh(sum * 1.3) * (1 - exp(-t * 500)) * .8 + noise() * exp(-t * 60) * .3
         }
-        make("clap", 3.4, 2) { t, channel -> clapping(t, channel) }
-
-        val air = c.createBufferSource()
-        air.buffer = buffer(5.0, 2) { _, _ -> noise() }
-        air.loop = true
-        murmur = c.createGain()
-        murmur.gain.value = 0
-        for ((f, q, g) in listOf(Triple(420.0, .9, .8), Triple(980.0, 1.4, .35), Triple(2300.0, 1.8, .10))) {
-            val filter = c.createBiquadFilter()
-            filter.type = "bandpass"
-            filter.frequency.value = f
-            filter.Q.value = q
-            val level = c.createGain()
-            level.gain.value = g
-            air.connect(filter)
-            filter.connect(level)
-            level.connect(murmur)
-        }
-        murmur.connect(hall)
-        murmur.connect(dry)
-        air.start()
+        recipes += Recipe("clap", 3.4, 2, ::clapping)
+        make("hall", 2.6, 2) { t, _ -> noise() * exp(-t * 2.7) * (1 - exp(-t * 90)) * .5 }
+        make("air", 5.0, 2) { _, _ -> noise() }
     }
 
     private fun noise() = dice.nextDouble() * 2 - 1
 
-    /** When each clap falls, how loud it is, and its pitch. */
-    private val hands = List(420) { Triple(dice.nextDouble().pow(1.4) * 3.0, .25 + .75 * dice.nextDouble(), 700 + 1500 * dice.nextDouble()) }
-        .sortedBy { it.first }
-
-    private fun clapping(t: Double, channel: Int): Double {
-        var sum = 0.0
+    private fun clapping(channel: Int, into: Float32Array) {
         for ((i, hand) in hands.withIndex()) {
             val (at, loud, pitch) = hand
-            if (at > t) break
-            if (t - at > .03 || (i % 2 != channel && i % 5 != 0)) continue
-            sum += noise() * loud * exp(-(t - at) * 190) * (.6 + .4 * sin(2 * PI * pitch * (t - at)))
+            if (i % 2 != channel && i % 5 != 0) continue
+            val first = (at * RATE).toInt()
+            for (n in first until min(first + (.03 * RATE).toInt(), into.length)) {
+                val t = (n - first) / RATE
+                into[n] = into[n] + (noise() * loud * exp(-t * 190) * (.6 + .4 * sin(2 * PI * pitch * t))).toFloat()
+            }
         }
-        return sum * min(1.0, t * 5) * exp(-maxOf(0.0, t - 1.6) * 1.4) * .5
+        for (n in 0 until into.length) {
+            val t = n / RATE
+            into[n] = into[n] * (min(1.0, t * 5) * exp(-maxOf(0.0, t - 1.6) * 1.4) * .5).toFloat()
+        }
     }
 
-    private fun buffer(seconds: Double, channels: Int = 1, wave: (Double, Int) -> Double): dynamic {
-        val rate = context.sampleRate as Double
-        val length = (seconds * rate).toInt()
-        val out = context.createBuffer(channels, length, rate)
-        for (channel in 0 until channels) {
-            val data = out.getChannelData(channel).unsafeCast<Float32Array>()
-            for (i in 0 until length) data[i] = wave(i / rate, channel).toFloat()
-        }
+    private fun buffer(sound: List<Float32Array>): dynamic {
+        val out = context.createBuffer(sound.size, sound[0].length, RATE)
+        sound.forEachIndexed { channel, data -> out.copyToChannel(data, channel) }
         return out
     }
 
     private fun make(name: String, seconds: Double, channels: Int = 1, wave: (Double, Int) -> Double) {
-        made[name] = buffer(seconds, channels, wave)
+        recipes += Recipe(name, seconds, channels) { channel, into -> for (n in 0 until into.length) into[n] = wave(n / RATE, channel).toFloat() }
     }
 
     private fun hit(name: String, loud: Double, pan: Double = 0.0, rate: Double = 1.0, room: Double = .3, at: Double = 0.0) {
@@ -257,6 +288,11 @@ class Sound {
     }
 
     private companion object {
+        /** Samples a second. The browser fits them to the speakers. */
+        const val RATE = 48_000.0
+
+        /** The gong: the pitch of each partial, how loud it is, and how fast it dies away. */
+        val PARTIALS = listOf(Triple(55.0, 1.0, 1.3), Triple(82.6, .7, 1.8), Triple(110.7, .5, 2.4), Triple(164.0, .35, 3.4), Triple(233.0, .22, 5.0))
         val SCALE = intArrayOf(0, 3, 5, 7, 10)
     }
 }

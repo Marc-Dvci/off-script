@@ -98,7 +98,9 @@ class App(
         if (director.scene == Director.Scene.HOUSE && !last.open) house()
     }
 
-    private fun tell(message: Message) {
+    private fun tell(news: Message) {
+        // After a wait the next line says the same thing, so the other screen is not told what this one said.
+        val message = if (news is Message.Settled && news.beat.waited) Message.Settled(news.beat.copy(read = news.beat.light)) else news
         when (message) {
             is Message.Rise -> if (message.act == Act.ONE) beats.clear()
             is Message.Settled -> beats += message.beat
@@ -112,7 +114,9 @@ class App(
 
     /** Another screen has just opened: tells it where the show is. */
     private fun welcome() {
-        if (director.scene == Director.Scene.HOUSE || last.open) house() else wire.send(Message.SoFar(beats.lastOrNull()?.act ?: Act.ONE, beats.toList()))
+        if (director.scene == Director.Scene.HOUSE || last.open) return house()
+        wire.send(Message.SoFar(beats.lastOrNull()?.act ?: Act.ONE, beats.toList()))
+        director.sealed?.let(wire::send)
     }
 
     private fun finish(show: Show) {

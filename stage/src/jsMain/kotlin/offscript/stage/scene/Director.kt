@@ -85,6 +85,9 @@ class Director(
     /** True when a line is written and the player has not answered yet. */
     val waiting: Boolean get() = scene == Scene.PLAY && clock >= show.cue.opensAt
 
+    /** The line that is written and not answered yet, for a screen that opens in the middle of a run. */
+    val sealed: Message.Sealed? get() = if (waiting) Message.Sealed(show.cue.index, show.cue.act) else null
+
     /** True when the player has no keyboard. */
     var touch = false
 

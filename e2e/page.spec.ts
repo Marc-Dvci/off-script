@@ -1,6 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
-import { begin, finish, open, play, scene, tick } from './show'
+import { expect } from '@playwright/test'
+import { begin, finish, open, play, scene, test, tick } from './show'
 
 test('the queue sees that a line is written, and what it says only after the move', async ({ page }) => {
   await open(page, '&view=both')
@@ -65,6 +65,38 @@ test('a second window follows the show, even when it opens in the middle', async
   await expect(queue.locator('.line.written, .line.off')).toHaveCount(3)
   await page.keyboard.press('ArrowDown')
   await expect(queue.locator('.line.written, .line.off')).toHaveCount(4)
+})
+
+test('a window that opens while a line is written shows its bar', async ({ page, context }) => {
+  await open(page)
+  await begin(page)
+  await page.keyboard.press('ArrowLeft')
+  await tick(page, 1000)
+  const queue = await context.newPage()
+  await queue.goto('/?view=page')
+  await expect(queue.locator('.line')).toHaveCount(2)
+  await expect(queue.locator('.line').last().locator('.word')).toHaveClass(/sealed/)
+})
+
+test('a wait does not tell the other screen what the machine expected', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => {
+    const heard: unknown[] = []
+    new BroadcastChannel('off-script').onmessage = event => heard.push(JSON.parse(event.data))
+    Object.assign(window, { heard })
+  })
+  await begin(page)
+  for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight']) {
+    await page.keyboard.press(key)
+    await tick(page, 800)
+  }
+  await tick(page, 2600)
+  const beats = () => page.evaluate(() => (window as unknown as { heard: { beat?: { from: string, move?: string | null, read: string } }[] }).heard.flatMap(it => it.beat ?? []))
+  await expect.poll(async () => (await beats()).length).toBeGreaterThan(5)
+  const waited = (await beats()).filter(beat => !beat.move)
+  expect(waited.length).toBeGreaterThan(0)
+  // All it says is where the player stands, which everybody sees.
+  for (const beat of waited) expect(beat.read).toBe(beat.from)
 })
 
 test('the board starts empty after midnight, without a touch', async ({ page }) => {
