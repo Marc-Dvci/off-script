@@ -135,6 +135,8 @@ class Director(
     private val lookX = Glide(0.0, 5.0)
     private val lookY = Glide(2.0, 2.5)
     private val aura = Glide(0.0, 3.0)
+    private val front = Glide(0.0, 3.4)
+    private val veil = Glide(1.0, 4.0)
     private var shake = 0.0
     private var flash = 0.0
     private val tapes = DoubleArray(3)
@@ -351,9 +353,11 @@ class Director(
         tell(Message.Curtain(summary, Take.of(show).encode()))
         searching = false
         sound.tempo = 0.0
-        pointAt(dancer.x, .2)
-        spotPower.jump(1.2)
-        spotPower.target = 1.0
+        pointAt(dancer.bound, .2)
+        spotPower.jump(1.1)
+        spotPower.target = .80
+        veil.target = .38
+        front.target = 1.0
         words.target = 0.0
         roof.target = .55
         phones.target = .15 + .85 * summary.offScript / maxOf(1, summary.moves)
@@ -388,6 +392,8 @@ class Director(
         dropTrail()
         searching = false
         aura.jump(0.0)
+        front.jump(0.0)
+        veil.jump(1.0)
         spotWidth.jump(1.0)
         look.ringPower = 0.0
     }
@@ -651,8 +657,10 @@ class Director(
         } else {
             look.ringPower = 0.0
         }
-        for (glide in listOf(spotPower, spotWidth, phones, cheer, roof, cool, words, lens, eyeX, eyeY, eyeZ, lookX, lookY, aura)) glide.update(dt)
+        for (glide in listOf(spotPower, spotWidth, phones, cheer, roof, cool, words, lens, eyeX, eyeY, eyeZ, lookX, lookY, aura, front, veil)) glide.update(dt)
         look.aura = aura.value
+        look.front = front.value
+        look.veil = veil.value
         look.spotAim = Vec3(spotX(), .95, 0.0)
         look.spotPower = spotPower.value
         look.spotSpread = .0285 * spotWidth.value

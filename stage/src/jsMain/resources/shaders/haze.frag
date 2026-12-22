@@ -7,6 +7,7 @@ uniform int uSteps;
 uniform float uMirrored;
 uniform float uFrame;
 uniform vec3 uGlow;
+uniform float uVeil;
 out vec4 outColour;
 
 // Where a ray enters and leaves a cone.
@@ -79,7 +80,7 @@ void main() {
         got += spotAt(p) * shadowAt(uShadow, p, .0002) * density(p) / pow(wide + .22, 1.35);
       }
       float c = dot(uSpotDir, -d);
-      sum += uSpotColour * got * span * .0066 * (.22 + .24 * phase(c, .64));
+      sum += uSpotColour * uVeil * got * span * .0066 * (.22 + .24 * phase(c, .64));
     }
   }
   for (int b = 0; b < BEAMS; b++) {

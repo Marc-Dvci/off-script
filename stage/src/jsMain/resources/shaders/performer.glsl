@@ -1,5 +1,6 @@
 // Light on the performer, shared by the body, the coat and the hair.
 uniform vec4 uKick;      // the lit floor under the light: where, and how strong
+uniform float uFront;    // the warm light from the player's side, for the bow
 uniform float uAura;     // the glow of the leaps that hang in the air between the acts
 
 const vec3 WARM = vec3(1., .84, .66);
@@ -36,6 +37,13 @@ vec3 lightOn(Matter m, vec3 n, vec3 p, float shade) {
     float close = 1. / (1. + dot(a, a) * .28);
     a = normalize(a);
     colour += WARM * uAura * close * (m.albedo * max(dot(n, a) + .2, 0.) * 2.6 + edge * max(dot(n, a) + .3, 0.) * (m.fuzz + m.shine) * 1.1);
+  }
+
+  if (uFront > .001) {
+    vec3 f = normalize(vec3(-.62, .50, .80));
+    float key = max((dot(n, f) + m.soft * .6) / (1. + m.soft * .6), 0.);
+    float spark = pow(max(dot(n, normalize(f + v)), 0.), power) * m.shine;
+    colour += vec3(1., .88, .74) * uFront * (m.albedo * key * 1.25 + spark * .5);
   }
 
   // Two cool lights in the wings, a little in front of the performer: they draw the outline and leave the middle dark.

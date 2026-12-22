@@ -52,6 +52,12 @@ class Look {
 
     /** How brightly the leaps of act one light the performer during the interval. */
     var aura = 0.0
+
+    /** The light from the wings that comes up for the bow, when the performer turns round to the player. */
+    var front = 0.0
+
+    /** How much of the follow spot the haze throws back. Less of it leaves the performer clear. */
+    var veil = 1.0
     var dancer = true
     val ghosts = mutableListOf<Ghost>()
 

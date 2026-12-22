@@ -41,7 +41,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .line .word:not(.sealed) .bar { transform: scaleX(0); opacity: 0; transition: transform .13s ease-out, opacity 0s .13s; }
 .line.quick .bar { display: none; }
 .line .mark { position: relative; }
-.line.written .mark { box-shadow: inset 0 -.09em var(--ink); }
+.line.written .mark { border-bottom: max(1px, .09em) solid var(--ink); }
 .line .note { align-self: center; margin-left: 2.4ch; font-size: .56em; font-style: italic; color: var(--grey); opacity: 0; animation: come .25s .16s forwards; }
 .line.waited .text { font-style: italic; }
 .line:not(.written):not(.off):not(.waited) .text > span:first-child { animation: type .16s steps(8); }
@@ -98,14 +98,14 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .last .ask { font-weight: 700; margin-bottom: .5em; }
 .letters { display: flex; gap: 2.2ch; font-size: 1.9em; }
 .letter { display: flex; flex-direction: column; align-items: center; }
-.letter .sort { font-weight: 700; font-size: 2em; line-height: 1.05; min-width: 1.1ch; text-align: center; box-shadow: inset 0 -.06em #c3c5cb; }
-.letter.on .sort { color: var(--red); box-shadow: inset 0 -.08em var(--red); }
+.letter .sort { font-weight: 700; font-size: 2em; line-height: 1.05; min-width: 1.1ch; text-align: center; border-bottom: .07em solid #c3c5cb; }
+.letter.on .sort { color: var(--red); border-color: var(--red); }
 .letter button { font-size: .5em; padding: .15em .9em; color: var(--grey); }
 .last .hint { margin-top: .9em; color: var(--grey); }
 .last .hint.no { color: var(--red); }
-.last .done, .last .print { margin-top: 1.1em; font-weight: 700; padding: .35em 0; box-shadow: inset 0 -.12em var(--ink); }
+.last .done, .last .print { margin-top: 1.1em; font-weight: 700; padding: .35em 0; border-bottom: .12em solid var(--ink); }
 .last .print { font-weight: 400; margin-left: 3ch; }
-.last .contact { width: 100%; font-size: 1.3em; padding: .3em 0; box-shadow: inset 0 -.08em var(--ink); user-select: text; }
+.last .contact { width: 100%; font-size: 1.3em; padding: .3em 0; border-bottom: .08em solid var(--ink); user-select: text; }
 .last .agree { display: flex; gap: 1ch; margin-top: 1em; font-size: .85em; align-items: flex-start; }
 .last .agree input { width: 1.4em; height: 1.4em; flex: none; accent-color: var(--red); }
 .last .sign .cast { position: static; font-size: 1.28em; }

@@ -204,6 +204,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         set("uBeamColour", BEAM_COLOUR)
         set("uCool", scene.cool)
         set("uAura", scene.look.aura)
+        set("uFront", scene.look.front)
         set("uKick", look(scene).x, .35, .55, scene.look.spotPower)
         texture("uShadow", 6, fullShadow.colour)
         texture("uBody", 7, bodyShadow.colour)
@@ -373,6 +374,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         haze["uMirrored"] = if (mirrored) 1.0 else 0.0
         haze["uFrame"] = (frame % 32).toDouble()
         haze["uGlow"] = scene.glow
+        haze["uVeil"] = scene.look.veil
         canvas.fill()
     }
 

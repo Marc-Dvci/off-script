@@ -64,8 +64,8 @@ class Coat {
         val side = if (panel == 0) -1.0 else 1.0
         val down = row / (ROWS - 1.0)
         val across = column / (COLUMNS - 1.0)
-        val angle = side * (VENT + (WRAP - VENT) * across)
-        // Cut away towards the front, like a tailcoat.
+        // Cut away towards the front, like a tailcoat, and further back the lower it hangs, so the legs stay free.
+        val angle = side * (VENT + (WRAP - .46 * minOf(1.0, down * 1.5) - VENT) * across)
         val long = LENGTH * (1 - .42 * across * across)
         val flare = .86 + .26 * sin(PI * minOf(1.0, down * 4.2) * .5) + .55 * down + .16 * down * sin(across * PI * 4)
         return Vec3(sin(angle) * .150 * flare, .092 - long * down, .004 + cos(angle) * .112 * flare)
@@ -130,7 +130,7 @@ class Coat {
         }
         for (bone in LEGS) {
             val thigh = bone == Bone.THIGH_L || bone == Bone.THIGH_R
-            outside(joints.frames[bone.ordinal], if (thigh) Build.THIGH else Build.SHIN, if (thigh) .097 else .066, pelvis.back)
+            outside(joints.frames[bone.ordinal], if (thigh) Build.THIGH else Build.SHIN, if (thigh) .097 else .066, pelvis)
         }
         outsideHips(pelvis)
     }
@@ -156,7 +156,8 @@ class Coat {
     }
 
     /** Pushes the cloth out of a leg, and keeps the back of the coat from slipping between the legs. */
-    private fun outside(bone: Frame, length: Double, radius: Double, back: Vec3) {
+    private fun outside(bone: Frame, length: Double, radius: Double, pelvis: Frame) {
+        val back = pelvis.back
         val a = bone.origin
         val u = bone.up
         for (i in 0 until count) {
@@ -170,10 +171,19 @@ class Coat {
             val gy = y - u.y * along
             val gz = z - u.z * along
             val far = gx * gx + gy * gy + gz * gz
-            if (rest[i].z > 0 && far < radius * radius * 2.6 && gx * back.x + gy * back.y + gz * back.z < radius * .4) {
-                now[o] += back.x * NUDGE
-                now[o + 1] += back.y * NUDGE
-                now[o + 2] += back.z * NUDGE
+            val behind = gx * back.x + gy * back.y + gz * back.z
+            if (far < radius * radius * 2.6 && behind < radius * .4) {
+                // Cloth that a fast turn has swept in front of a leg slides off it to the outside.
+                val aside = if (behind > 0) {
+                    0.0
+                } else if (i < COLUMNS * ROWS) {
+                    -SLIDE
+                } else {
+                    SLIDE
+                }
+                now[o] += back.x * NUDGE + pelvis.right.x * aside
+                now[o + 1] += back.y * NUDGE + pelvis.right.y * aside
+                now[o + 2] += back.z * NUDGE + pelvis.right.z * aside
             }
             if (far >= radius * radius) continue
             val push = radius / sqrt(maxOf(far, 1e-10)) - 1
@@ -318,6 +328,7 @@ class Coat {
         /** How firmly the wool goes back to its cut. */
         private const val STIFF = 44.0
         private const val NUDGE = .0016
+        private const val SLIDE = .0030
         private const val GRAVITY = 9.8
         private val LEGS = listOf(Bone.THIGH_L, Bone.THIGH_R, Bone.SHIN_L, Bone.SHIN_R)
     }

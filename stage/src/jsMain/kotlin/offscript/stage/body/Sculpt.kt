@@ -90,7 +90,7 @@ object Sculpt {
                 Part(.05, cone(at(shin, 0.0, Build.SHIN * .3, .010), at(shin, 0.0, Build.SHIN - .040, .003), .0490, .0365)),
                 Part(.02, cone(at(shin, 0.0, Build.SHIN - .055, .003), at(shin, 0.0, Build.SHIN - .025, .002), .0370, .0400)),
             )
-            val from = Vec3(if (side < 0) -.21 else -.012, .06, -.13)
+            val from = Vec3(if (side < 0) -.21 else -.012, .06, -.24)
             val to = Vec3(if (side < 0) .012 else .21, 1.075, .13)
             val bones = listOf(0, thigh.ordinal, shin.ordinal)
             wrap(Cloth.TROUSERS, leg, .0115, from, to, bones)
@@ -132,15 +132,15 @@ object Sculpt {
             Part(.020, ellipsoid(onHead(0.0, -.082, -.062), Vec3(.0180, .0140, .0150))),
             // The brow, and the bridge and tip of the nose.
             Part(.022, cone(onHead(-.032, .022, -.072), onHead(.032, .022, -.072), .0110, .0110)),
-            Part(.012, cone(onHead(0.0, .016, -.080), onHead(0.0, -.018, -.100), .0062, .0088)),
-            Part(.008, ellipsoid(onHead(0.0, -.0215, -.099), Vec3(.0125, .0070, .0090))),
+            Part(.012, cone(onHead(0.0, .016, -.080), onHead(0.0, -.018, -.0965), .0058, .0074)),
+            Part(.008, ellipsoid(onHead(0.0, -.0210, -.0950), Vec3(.0112, .0064, .0086))),
             // Lips are a separate colour; this is the soft swelling round them.
             Part(.016, ellipsoid(onHead(0.0, -.048, -.077), Vec3(.0230, .0130, .0110))),
         )
         for (side in sides) {
             face += Part(.024, ellipsoid(onHead(side * .040, -.014, -.055), Vec3(.0190, .0150, .0170)))
             face += Part(.016, ellipsoid(onHead(side * .0305, .004, -.0885), Vec3(.0170, .0100, .0130)), hollow = true)
-            // The eyelids, lowered: the performer listens rather than looks.
+            // The eyes: their whites and colours are painted on by the shader.
             face += Part(.004, ellipsoid(onHead(side * .0300, .0025, -.0700), Vec3(.0142, .0096, .0098)))
             face += Part(.008, ellipsoid(onHead(side * .0735, -.006, .014), Vec3(.0080, .0260, .0160)))
         }
@@ -151,7 +151,8 @@ object Sculpt {
         val lashes = sides.flatMap { side ->
             listOf(
                 Part(.003, cone(onHead(side * .0180, .0275, -.0800), onHead(side * .0420, .0295, -.0705), .0030, .0020)),
-                Part(.002, cone(onHead(side * .0185, -.0035, -.0785), onHead(side * .0420, -.0030, -.0690), .0014, .0014)),
+                Part(.002, cone(onHead(side * .0180, .0072, -.0790), onHead(side * .0300, .0112, -.0800), .0013, .0016)),
+                Part(.002, cone(onHead(side * .0300, .0112, -.0800), onHead(side * .0440, .0078, -.0680), .0016, .0013)),
             )
         }
         val hair = listOf(

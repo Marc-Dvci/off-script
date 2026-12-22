@@ -228,40 +228,42 @@ object Choreography {
 
     // ---- between the acts and after them
 
+    /** Turned round to the player, for the first time since the curtain rose. */
     private val open = pose {
-        turn(28.0)
+        turn(166.0)
         pelvis(y = -.01)
-        chest(pitch = -11.0)
-        head(pitch = -14.0)
-        left(.48, .13, -.06, .4)
-        right(.46, .20, -.04, .4)
+        chest(pitch = -9.0)
+        head(pitch = -8.0)
+        left(.46, .16, -.08, .4)
+        right(.46, .22, -.06, .4)
         leftFoot(.10, out = 14.0)
         rightFoot(.12, z = .10, out = 24.0)
     }
 
     private val sweep = pose {
-        turn(30.0)
-        pelvis(y = -.05, z = .07, pitch = 16.0)
-        chest(pitch = 18.0, yaw = 8.0)
-        head(pitch = 8.0)
-        left(-.02, .02, -.44, .3)
-        right(.48, .12, .06, .5)
+        turn(162.0)
+        pelvis(y = -.04, z = .06, pitch = 12.0)
+        chest(pitch = 14.0, yaw = 6.0)
+        head(pitch = 2.0)
+        left(.02, -.10, -.42, .3)
+        right(.48, .14, .04, .5)
         leftFoot(.10, z = -.08, out = 10.0)
         rightFoot(.12, z = .28, toes = 26.0, out = 20.0)
     }
 
     private val bent = pose {
-        turn(30.0)
-        pelvis(y = -.10, z = .14, pitch = 36.0)
-        chest(pitch = 46.0)
-        head(pitch = 26.0)
-        left(-.14, -.27, -.23)
-        right(.42, -.02, .22, .6)
+        turn(160.0)
+        pelvis(y = -.09, z = .12, pitch = 26.0)
+        chest(pitch = 32.0, yaw = 6.0)
+        head(pitch = 6.0, yaw = 6.0)
+        left(-.12, -.27, -.23)
+        right(.46, .06, .16, .6)
         leftFoot(.10, z = -.12, out = 10.0)
         rightFoot(.12, z = .36, toes = 30.0, out = 20.0)
     }
 
-    val upright = pose {
+    private val upright = pose {
+        turn(170.0)
         pelvis(y = -.006)
         chest(pitch = 1.0)
         left(.10, -.51, -.03, .2)
@@ -356,6 +358,9 @@ class Dancer {
     var joints: Joints = Skeleton.pose(Choreography.ready, Frame.WORLD)
         private set
 
+    /** Where the performer is going, or stands. */
+    val bound: Double get() = toX
+
     /** Where the light is, for the eyes; beats per minute, for the feet; and how near the light is, from 0 to 1, for the nerves. */
     var light = 0.0
     var tempo = 0.0
@@ -369,7 +374,6 @@ class Dancer {
         val plain = Choreography.leap(abs(steps), kind, show && !caught)
         val whole = if (caught) Choreography.caughtAfter(plain, kind) else plain
         play(if (steps < 0) whole.mirrored() else whole)
-        fromX = x
         toX = place(to)
         travel = seconds
     }
@@ -390,6 +394,8 @@ class Dancer {
         for (c in Pose.ROUND) loose[c] -= round(loose[c] / (2 * PI)) * 2 * PI
         move = next.startingFrom(Pose(loose.copyOf()))
         time = 0.0
+        // Whatever comes next starts where the performer is: a leap that was cut short still ends on its mark.
+        fromX = x
     }
 
     fun update(dt: Double) {
