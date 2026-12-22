@@ -1,0 +1,137 @@
+package offscript.stage.booth
+
+import kotlinx.browser.document
+import kotlinx.browser.localStorage
+import kotlinx.browser.window
+import offscript.core.Ledger
+import offscript.core.Message
+import offscript.core.Order
+import org.w3c.dom.StorageEvent
+import kotlin.js.Promise
+
+/** Where the board and the settings are kept. */
+interface Keeper {
+    val ledger: Ledger
+
+    fun give(order: Order)
+
+    /** Called whenever another window or screen has changed the ledger. */
+    fun onChange(run: () -> Unit)
+}
+
+/** How the stage and the page talk to each other. */
+interface Wire {
+    fun send(message: Message)
+
+    fun listen(hear: (Message) -> Unit)
+}
+
+/** Everything in this browser: the board in its storage, the screens joined by a broadcast channel. No network needed. */
+class BrowserKeeper : Keeper {
+    override var ledger: Ledger = read()
+        private set
+    private val listeners = mutableListOf<() -> Unit>()
+
+    init {
+        window.addEventListener("storage", {
+            if ((it as StorageEvent).key == KEY) {
+                ledger = read()
+                listeners.forEach { run -> run() }
+            }
+        })
+    }
+
+    private fun read(): Ledger = runCatching { localStorage.getItem(KEY) }.getOrNull()?.let { Ledger.decode(it) } ?: Ledger()
+
+    override fun give(order: Order) {
+        ledger = ledger.after(order)
+        // Storage can be full or forbidden. The day's board then lives as long as the window.
+        runCatching { localStorage.setItem(KEY, Ledger.encode(ledger)) }
+        listeners.forEach { it() }
+    }
+
+    override fun onChange(run: () -> Unit) {
+        listeners += run
+    }
+
+    private companion object {
+        const val KEY = "off-script.ledger"
+    }
+}
+
+class BrowserWire : Wire {
+    private val channel: dynamic = if (js("typeof BroadcastChannel !== 'undefined'").unsafeCast<Boolean>()) js("new BroadcastChannel('off-script')") else null
+
+    override fun send(message: Message) {
+        if (channel != null) channel.postMessage(Message.encode(message))
+    }
+
+    override fun listen(hear: (Message) -> Unit) {
+        if (channel == null) return
+        channel.addEventListener("message") { event: dynamic -> Message.decode(event.data as String)?.let(hear) }
+    }
+}
+
+/** The booth server keeps the ledger in a file and passes messages on, so the two screens can be two computers. */
+class BoothKeeper(override var ledger: Ledger, events: dynamic) : Keeper {
+    private val listeners = mutableListOf<() -> Unit>()
+    private var line: Promise<Any?> = Promise.resolve(null)
+
+    init {
+        events.addEventListener("ledger") { event: dynamic ->
+            Ledger.decode(event.data as String)?.let {
+                ledger = it
+                listeners.forEach { run -> run() }
+            }
+        }
+    }
+
+    override fun give(order: Order) {
+        ledger = ledger.after(order)
+        listeners.forEach { it() }
+        line = line.then { post("/booth/orders", Ledger.encode(order)) }.then({ it }, { console.warn("The booth server did not answer") })
+    }
+
+    override fun onChange(run: () -> Unit) {
+        listeners += run
+    }
+}
+
+class BoothWire(private val events: dynamic) : Wire {
+    private var line: Promise<Any?> = Promise.resolve(null)
+    private val self = (window.performance.now() * 1000).toInt().toString(36)
+
+    override fun send(message: Message) {
+        // One at a time, so that lines arrive in the order they were written.
+        line = line.then { post("/booth/say?from=$self", Message.encode(message)) }.then({ it }, { null })
+    }
+
+    override fun listen(hear: (Message) -> Unit) {
+        events.addEventListener("say") { event: dynamic ->
+            val text = event.data as String
+            if (text.substringBefore(' ') != self) Message.decode(text.substringAfter(' '))?.let(hear)
+        }
+    }
+}
+
+private fun post(path: String, body: String): Promise<Any?> {
+    val options = js("({method: 'POST'})")
+    options.body = body
+    return window.fetch(path, options.unsafeCast<org.w3c.fetch.RequestInit>())
+}
+
+/** Uses the booth server when it is the one serving this page, and the browser alone otherwise. */
+fun joinBooth(ready: (Keeper, Wire, onServer: Boolean) -> Unit) {
+    fun alone() = ready(BrowserKeeper(), BrowserWire(), false)
+    // The booth server marks the page it serves.
+    if (document.documentElement?.hasAttribute("data-booth") != true) return alone()
+    window.fetch("/booth/ledger").then { answer -> if (answer.ok) answer.text() else null }.then({ body ->
+        val ledger = body?.let { Ledger.decode(it.unsafeCast<String>()) }
+        if (ledger == null) {
+            alone()
+        } else {
+            val events = js("new EventSource('/booth/listen')")
+            ready(BoothKeeper(ledger, events), BoothWire(events), true)
+        }
+    }, { alone() })
+}

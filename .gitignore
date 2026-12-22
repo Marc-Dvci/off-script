@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+build/
+node_modules/
+*.class
+local.properties
+booth-data/
+test-results/
+playwright-report/

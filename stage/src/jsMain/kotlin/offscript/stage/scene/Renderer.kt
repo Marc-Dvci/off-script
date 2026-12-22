@@ -1,0 +1,439 @@
+package offscript.stage.scene
+
+import offscript.core.Dice
+import offscript.stage.body.Coat
+import offscript.stage.body.Joints
+import offscript.stage.body.Sculpt
+import offscript.stage.body.Skeleton
+import offscript.stage.gl.Attribute
+import offscript.stage.gl.Canvas
+import offscript.stage.gl.G
+import offscript.stage.gl.Mat4
+import offscript.stage.gl.Program
+import offscript.stage.gl.Shape
+import offscript.stage.gl.SmoothTarget
+import offscript.stage.gl.Target
+import offscript.stage.gl.Vec3
+import offscript.stage.gl.radians
+import kotlin.math.atan
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** Draws the stage. One picture goes through these steps: shadows, reflection, scene, haze, glow, film. */
+class Renderer(private val canvas: Canvas, private val shaders: Map<String, String>) {
+    private val gl = canvas.gl
+    private val figure = program("figure.vert", "figure.frag")
+    private val coat = program("coat.vert", "coat.frag")
+    private val figureDepth = program("figure.vert", "depth.frag")
+    private val coatDepth = program("coat.vert", "depth.frag")
+    private val figureGhost = program("figure.vert", "ghost.frag")
+    private val coatGhost = program("coat.vert", "ghost.frag")
+    private val floor = program("world.vert", "floor.frag")
+    private val house = program("world.vert", "arena.frag")
+    private val strike = program("world.vert", "strike.frag")
+    private val crowd = program("crowd.vert", "crowd.frag")
+    private val light = program("light.vert", "light.frag")
+    private val haze = program("screen.vert", "haze.frag")
+    private val air = program("screen.vert", "air.frag")
+    private val blur = program("screen.vert", "blur.frag")
+    private val down = program("screen.vert", "down.frag")
+    private val up = program("screen.vert", "up.frag")
+    private val shafts = program("screen.vert", "shafts.frag")
+    private val film = program("screen.vert", "final.frag")
+
+    private val arena = Arena(canvas)
+    private val body: Shape = Sculpt.figure().let { canvas.shape(it.vertices, it.indices, BODY) }
+    private val noise = canvas.volume(NOISE, cloud())
+    private val fullShadow = canvas.shadow(1024)
+    private val bodyShadow = canvas.shadow(1024)
+    val ribbon = canvas.lettering()
+    val words = canvas.lettering()
+
+    private var size: Sizes? = null
+    private var frame = 0
+
+    private class Sizes(val width: Int, val height: Int, c: Canvas) {
+        val sharp: SmoothTarget = c.smooth(width, height)
+        val scene: Target = c.target(width, height, depth = true)
+        val lit: Target = c.target(width, height)
+        val haze: Target = c.target(half(width), half(height))
+        val mirror: Target = c.target(half(width), half(height), depth = true)
+        val mirrorBack: Target = c.target(half(width), half(height))
+        val mirrorHaze: Target = c.target(half(half(width)), half(half(height)))
+        val shafts: Target = c.target(half(width), half(height))
+        val glow: List<Target> = (1..6).map { c.target(max(2, width shr it), max(2, height shr it)) }
+
+        fun all() = listOf(scene, lit, haze, mirror, mirrorBack, mirrorHaze, shafts) + glow
+    }
+
+    private fun program(vertex: String, fragment: String): Program {
+        fun source(file: String): String {
+            val text = shaders.getValue(file)
+            if (text.startsWith("#version")) return text
+            val define = if (file.endsWith(".frag")) "#version 300 es\n#define FRAGMENT\n" else "#version 300 es\n"
+            return shaders.getValue("common.glsl").replace("#version 300 es\n", define) + text
+        }
+        return canvas.program("$vertex + $fragment", source(vertex), source(fragment))
+    }
+
+    fun coatShape(coat: Coat): Shape = canvas.shape(coat.vertices, coat.indices, COAT, moving = true)
+
+    fun strikeShape(corners: FloatArray, order: IntArray): Shape = canvas.shape(corners, order, WORLD, moving = true)
+
+    fun snapshot(joints: Joints, coat: Coat, x: Double) =
+        Snapshot(Skeleton.matrices(joints), canvas.shape(coat.vertices.copyOf(), coat.indices, COAT), x)
+
+    fun release(snapshot: Snapshot) = snapshot.coat.free()
+
+    fun draw(look: Look, joints: Joints, tails: Shape, time: Double, scale: Double) {
+        val width = (canvas.element.width * scale).roundToInt().coerceAtLeast(64)
+        val height = (canvas.element.height * scale).roundToInt().coerceAtLeast(64)
+        val s = size?.takeIf { it.width == width && it.height == height } ?: Sizes(width, height, canvas).also { fresh ->
+            size?.let { old ->
+                canvas.release(*old.all().toTypedArray())
+                canvas.release(old.sharp)
+            }
+            size = fresh
+        }
+        frame++
+        val scene = Scene(look, joints, time, width.toDouble() / height)
+
+        shadows(scene, tails)
+        reflection(scene, tails, s)
+
+        canvas.drawTo(s.sharp)
+        everything(scene, tails, scene.view, height, mirrored = false, s = s)
+        canvas.resolve(s.sharp, s.scene)
+
+        gl.disable(G.DEPTH_TEST)
+        gl.disable(G.BLEND)
+        canvas.drawTo(s.haze)
+        hazeOver(scene, scene.view, look.eye, s.scene, STEPS, mirrored = false)
+
+        canvas.drawTo(s.lit)
+        air.use()
+        air.texture("uScene", 0, s.scene.colour)
+        air.texture("uDepth", 1, s.scene.depth!!)
+        air.texture("uHaze", 2, s.haze.colour)
+        air.set("uHazeSize", s.haze.width.toDouble(), s.haze.height.toDouble())
+        canvas.fill()
+        strikes(scene)
+
+        glow(s)
+        finish(scene, s)
+    }
+
+    /** The red pencil goes over the haze, so that its colour stays pure. */
+    private fun strikes(scene: Scene) {
+        if (scene.look.strikes.isEmpty()) return
+        gl.enable(G.BLEND)
+        gl.blendFunc(G.ONE, G.ONE_MINUS_SRC_ALPHA)
+        strike.lit(scene)
+        strike.matrix("uView", scene.view)
+        for (stroke in scene.look.strikes) {
+            strike["uDrawn"] = stroke.drawn
+            strike["uFade"] = stroke.fade
+            stroke.shape.draw()
+        }
+        gl.disable(G.BLEND)
+    }
+
+    /** What stays the same through all the steps of one picture. */
+    private class Scene(val look: Look, joints: Joints, val time: Double, aspect: Double) {
+        val bones = Skeleton.matrices(joints)
+        private val up = Vec3(sin(look.roll), 1.0, 0.0)
+        private val lens = Mat4.perspective(radians(look.lens), aspect, NEAR, FAR)
+        val view = Mat4.times(lens, Mat4.lookAt(look.eye, look.target, up))
+        val lensX = lens[0].toDouble()
+        val lensY = lens[5].toDouble()
+        val mirrored = Mat4.times(view, Mat4.identity().also { it[5] = -1f })
+        val spotDir = (look.spotAim - Arena.SPOT).normalized()
+        val spotView = Mat4.times(
+            Mat4.perspective(2 * atan(look.spotSpread * 1.2), 1.0, 26.0, 46.0),
+            Mat4.lookAt(Arena.SPOT, Arena.SPOT + spotDir, Vec3.UP),
+        )
+        val spotColour = Vec3(1.0, .89, .73) * (look.spotPower * 11)
+        val glow = Vec3(1.0, .89, .73) * (look.spotPower * .9)
+        val cool = Vec3(.34, .52, .92) * (look.cool * .24)
+        val beamFrom = FloatArray(BEAMS * 4)
+        val beamDir = FloatArray(BEAMS * 4)
+
+        init {
+            look.beams.forEachIndexed { i, beam ->
+                val from = Arena.LAMPS[i]
+                val dir = (beam.aim - from).normalized()
+                listOf(from.x, from.y, from.z, beam.spread).forEachIndexed { k, v -> beamFrom[i * 4 + k] = v.toFloat() }
+                listOf(dir.x, dir.y, dir.z, beam.power).forEachIndexed { k, v -> beamDir[i * 4 + k] = v.toFloat() }
+            }
+        }
+    }
+
+    /** Gives a program the lights, the camera and the shadows. */
+    private fun Program.lit(scene: Scene, eye: Vec3 = scene.look.eye): Program = apply {
+        use()
+        set("uEye", eye)
+        set("uTime", scene.time)
+        set("uSpotFrom", Arena.SPOT)
+        set("uSpotDir", scene.spotDir)
+        set("uSpotSpread", scene.look.spotSpread)
+        set("uSpotColour", scene.spotColour)
+        matrix("uSpotView", scene.spotView)
+        vectors("uBeamFrom", scene.beamFrom)
+        vectors("uBeamDir", scene.beamDir)
+        set("uBeamColour", BEAM_COLOUR)
+        set("uCool", scene.cool)
+        texture("uShadow", 6, fullShadow.colour)
+        texture("uBody", 7, bodyShadow.colour)
+    }
+
+    private fun shadows(scene: Scene, tails: Shape) {
+        gl.enable(G.DEPTH_TEST)
+        gl.disable(G.BLEND)
+        gl.depthMask(true)
+        for ((target, withCoat) in listOf(bodyShadow to false, fullShadow to true)) {
+            canvas.drawTo(target)
+            gl.clear(G.DEPTH_BUFFER_BIT)
+            if (!scene.look.dancer || scene.look.spotPower <= 0) continue
+            figureDepth.use()
+            figureDepth.matrix("uView", scene.spotView)
+            figureDepth.matrix("uBones", scene.bones)
+            figureDepth["uOffset"] = Vec3.ZERO
+            body.draw()
+            if (withCoat) {
+                coatDepth.use()
+                coatDepth.matrix("uView", scene.spotView)
+                coatDepth["uOffset"] = Vec3.ZERO
+                tails.draw()
+            }
+        }
+    }
+
+    private fun reflection(scene: Scene, tails: Shape, s: Sizes) {
+        canvas.drawTo(s.mirror)
+        everything(scene, tails, scene.mirrored, s.mirror.height, mirrored = true, s = s)
+        gl.disable(G.DEPTH_TEST)
+        gl.disable(G.BLEND)
+        blur.use()
+        repeat(2) { round ->
+            for ((from, to, x, y) in listOf(Pass(s.mirror, s.mirrorBack, .8, 0.0), Pass(s.mirrorBack, s.mirror, 0.0, 2.2))) {
+                canvas.drawTo(to)
+                blur.texture("uImage", 0, from.colour)
+                blur.set("uStep", x * (1 + round) / s.mirror.width, y * (1 + round) / s.mirror.height)
+                canvas.fill()
+            }
+        }
+        canvas.drawTo(s.mirrorHaze)
+        val eye = scene.look.eye
+        hazeOver(scene, scene.mirrored, Vec3(eye.x, -eye.y, eye.z), s.scene, MIRROR_STEPS, mirrored = true)
+    }
+
+    private class Pass(val from: Target, val to: Target, val x: Double, val y: Double) {
+        operator fun component1() = from
+        operator fun component2() = to
+        operator fun component3() = x
+        operator fun component4() = y
+    }
+
+    private fun everything(scene: Scene, tails: Shape, view: FloatArray, height: Int, mirrored: Boolean, s: Sizes) {
+        val look = scene.look
+        gl.enable(G.DEPTH_TEST)
+        gl.depthFunc(G.LEQUAL)
+        gl.depthMask(true)
+        gl.disable(G.BLEND)
+        gl.clearColor(.0030f, .0052f, .0100f, 1f)
+        gl.clear(G.COLOR_BUFFER_BIT or G.DEPTH_BUFFER_BIT)
+
+        house.lit(scene)
+        house.matrix("uView", view)
+        house.texture("uRibbon", 0, ribbon)
+        house["uRibbonLight"] = look.ribbon
+        arena.house.draw()
+
+        crowd.lit(scene)
+        crowd.matrix("uView", view)
+        crowd["uCheer"] = look.cheer
+        crowd["uGlow"] = scene.glow
+        arena.crowd.draw()
+
+        if (look.dancer) {
+            figure.lit(scene)
+            figure.matrix("uView", view)
+            figure.matrix("uBones", scene.bones)
+            figure["uOffset"] = Vec3.ZERO
+            body.draw()
+            coat.lit(scene)
+            coat.matrix("uView", view)
+            coat["uOffset"] = Vec3.ZERO
+            tails.draw()
+        }
+        if (!mirrored) {
+            floor.lit(scene)
+            floor.matrix("uView", view)
+            floor.set("uScreen", s.width.toDouble(), s.height.toDouble())
+            floor.texture("uMirror", 0, s.mirror.colour)
+            floor.texture("uMirrorHaze", 1, s.mirrorHaze.colour)
+            floor["uTape"] = Vec3(look.tape[0], look.tape[1], look.tape[2])
+            floor.set("uRing", look.ringX, look.ringRadius, look.ringPower, 0.0)
+            arena.floor.draw()
+        }
+
+        gl.enable(G.BLEND)
+        gl.blendFunc(G.ONE, G.ONE)
+        gl.depthMask(false)
+        light.lit(scene)
+        light.matrix("uView", view)
+        light["uPixels"] = height.toDouble()
+        light.set("uLens", scene.lensX, scene.lensY)
+        light["uWind"] = look.wind
+        light["uKind"] = 0
+        light["uOn"] = look.phones
+        light["uTint"] = Vec3(1.0, .93, .80) * 7.0
+        arena.phones.draw()
+
+        for (ghost in look.ghosts) {
+            if (ghost.power < .004) continue
+            val at = Vec3(ghost.x - ghost.body.x, 0.0, ghost.z)
+            for (program in listOf(figureGhost, coatGhost)) {
+                program.lit(scene)
+                program.matrix("uView", view)
+                program["uOffset"] = at
+                program.set("uGhost", ghost.tint.x, ghost.tint.y, ghost.tint.z, ghost.power)
+                program["uGone"] = ghost.gone
+            }
+            // First only the depth, so that a copy hides its own far side, then the chalk.
+            for (chalk in listOf(false, true)) {
+                gl.colorMask(chalk, chalk, chalk, chalk)
+                gl.depthMask(!chalk)
+                figureGhost.use()
+                figureGhost.matrix("uBones", ghost.body.bones)
+                body.draw()
+                coatGhost.use()
+                ghost.body.coat.draw()
+            }
+        }
+        if (!mirrored) {
+            light.use()
+            light["uKind"] = 1
+            light["uTint"] = Vec3(1.0, .94, .86)
+            arena.dust.draw()
+        }
+        gl.depthMask(true)
+        gl.disable(G.BLEND)
+    }
+
+    private fun hazeOver(scene: Scene, view: FloatArray, eye: Vec3, depth: Target, steps: Int, mirrored: Boolean) {
+        haze.lit(scene, eye)
+        haze.matrix("uInverse", Mat4.inverse(view))
+        haze.texture("uDepth", 0, depth.depth!!)
+        haze.texture("uNoise", 1, noise, G.TEXTURE_3D)
+        haze["uSteps"] = steps
+        haze["uMirrored"] = if (mirrored) 1.0 else 0.0
+        haze["uFrame"] = (frame % 32).toDouble()
+        haze["uGlow"] = scene.glow
+        canvas.fill()
+    }
+
+    private fun glow(s: Sizes) {
+        down.use()
+        var from = s.lit
+        s.glow.forEachIndexed { i, to ->
+            canvas.drawTo(to)
+            down.texture("uImage", 0, from.colour)
+            down.set("uTexel", 1.0 / from.width, 1.0 / from.height)
+            down["uFirst"] = if (i == 0) 1.0 else 0.0
+            canvas.fill()
+            from = to
+        }
+        gl.enable(G.BLEND)
+        gl.blendFunc(G.ONE, G.ONE)
+        up.use()
+        for (i in s.glow.size - 1 downTo 1) {
+            canvas.drawTo(s.glow[i - 1])
+            up.texture("uImage", 0, s.glow[i].colour)
+            up.set("uTexel", 1.0 / s.glow[i].width, 1.0 / s.glow[i].height)
+            up["uPower"] = .95
+            canvas.fill()
+        }
+        gl.disable(G.BLEND)
+    }
+
+    private fun finish(scene: Scene, s: Sizes) {
+        val look = scene.look
+        val lamp = Mat4.project(scene.view, Arena.SPOT)
+        canvas.drawTo(s.shafts)
+        if (look.words > .002) {
+            shafts.use()
+            shafts.texture("uWords", 0, words)
+            shafts.set("uLamp", lamp.x * .5 + .5, lamp.y * .5 + .5)
+            shafts["uReach"] = look.wordReach
+            canvas.fill()
+        } else {
+            gl.clearColor(0f, 0f, 0f, 0f)
+            gl.clear(G.COLOR_BUFFER_BIT)
+        }
+        canvas.drawTo(null)
+        film.use()
+        film.texture("uScene", 0, s.lit.colour)
+        film.texture("uBloom", 1, s.glow[0].colour)
+        film.texture("uWords", 2, words)
+        film.texture("uShafts", 3, s.shafts.colour)
+        film.set("uScreen", canvas.element.width.toDouble(), canvas.element.height.toDouble())
+        film["uTime"] = scene.time % 97
+        film["uExposure"] = look.exposure
+        film["uWordLight"] = look.words
+        film["uWordTint"] = look.wordTint
+        film["uFlash"] = look.flash
+        canvas.fill()
+    }
+
+    private companion object {
+        const val BEAMS = 6
+        const val NOISE = 48
+        const val STEPS = 26
+        const val MIRROR_STEPS = 10
+        const val NEAR = .3
+        const val FAR = 80.0
+        val BEAM_COLOUR = Vec3(.42, .62, 1.0)
+        val BODY = listOf(Attribute(0, 3), Attribute(1, 3), Attribute(2, 4))
+        val COAT = listOf(Attribute(0, 3), Attribute(1, 3), Attribute(2, 2))
+        val WORLD = listOf(Attribute(0, 3), Attribute(1, 3))
+
+        fun half(n: Int) = max(2, (n + 1) / 2)
+
+        /** Repeating noise in three sizes, for the haze. */
+        fun cloud(): ByteArray {
+            val dice = Dice(41)
+            val layers = listOf(6, 12, 24).map { cells -> cells to DoubleArray(cells * cells * cells) { dice.nextDouble() } }
+            fun sample(cells: Int, grid: DoubleArray, x: Double, y: Double, z: Double): Double {
+                fun ease(t: Double) = t * t * (3 - 2 * t)
+                val x0 = floor(x).toInt()
+                val y0 = floor(y).toInt()
+                val z0 = floor(z).toInt()
+                val fx = ease(x - x0)
+                val fy = ease(y - y0)
+                val fz = ease(z - z0)
+                var sum = 0.0
+                for (k in 0..1) for (j in 0..1) for (i in 0..1) {
+                    val w = (if (i == 0) 1 - fx else fx) * (if (j == 0) 1 - fy else fy) * (if (k == 0) 1 - fz else fz)
+                    sum += w * grid[((z0 + k) % cells * cells + (y0 + j) % cells) * cells + (x0 + i) % cells]
+                }
+                return sum
+            }
+            return ByteArray(NOISE * NOISE * NOISE) {
+                val x = it % NOISE
+                val y = it / NOISE % NOISE
+                val z = it / NOISE / NOISE
+                var sum = 0.0
+                var weight = .56
+                for ((cells, grid) in layers) {
+                    val f = cells.toDouble() / NOISE
+                    sum += weight * sample(cells, grid, x * f, y * f, z * f)
+                    weight *= .5
+                }
+                (sum / .98 * 255).toInt().coerceIn(0, 255).toByte()
+            }
+        }
+    }
+}
