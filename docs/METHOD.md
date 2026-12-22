@@ -52,8 +52,10 @@ The reader's settings were chosen with played-out habits only, before this test,
 
 ## Telling a player their habit
 
-[`Habit`](../core/src/commonMain/kotlin/offscript/core/Habit.kt) checks 16 possible habits after a run. For each one it works out how often luck alone would give a count that high. Testing 16 at once makes a false alarm more likely, so each has to pass a bar 16 times as strict. That keeps false alarms under 5 in 100. In the test, 25 of 1,000 players who choose by luck are told a habit.
+[`Habit`](../core/src/commonMain/kotlin/offscript/core/Habit.kt) checks 16 possible habits after a run. For each one it works out how often luck alone would give a count that high. Testing 16 at once makes a false alarm more likely, so each has to pass a bar 16 times as strict.
+
+A run depends on its own moves, so that sum alone does not settle it. I also played out 16,000 runs by players who choose by luck, 4,000 at each of four speeds. Between 18 and 30 in 1,000 were told a habit.
 
 ## The same answer everywhere
 
-The booth server plays each run again from its key presses and compares the score. The browser and the JVM may round exponentials differently in the last digit, which is enough to flip a close call. [`Numbers`](../core/src/commonMain/kotlin/offscript/core/Numbers.kt) therefore builds them from plus, times and divide, which never differ. The same tests run on both platforms and compare one full run bit by bit.
+The booth server plays each run again from its key presses and compares the score. The browser and the JVM may round exponentials differently in the last digit, which is enough to flip a close call. [`Numbers`](../core/src/commonMain/kotlin/offscript/core/Numbers.kt) therefore builds them from plus, times and divide, which never differ. The same tests run on both platforms, and one of them compares every chance of every line of a run bit by bit.

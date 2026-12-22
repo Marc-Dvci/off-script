@@ -10,10 +10,24 @@ import kotlin.test.assertTrue
 class HabitTest {
     private fun found(player: Player, runs: Int = 60) = (1..runs).map { Habit.strongest(Players.play(player, it).beats) }
 
+    /** Quick players, slow ones, and players who are still for so long that the light finds them. */
     @Test
     fun a_player_who_chooses_by_luck_is_almost_never_accused() {
-        val accused = found(Players.luck, 1_000).count { it != null }
-        assertTrue(accused <= 1_000 * Habit.FALSE_ALARM, "$accused of 1000")
+        for (quickness in listOf(60, 350, 800, 1_300)) {
+            val accused = (1..1_000).count { Habit.strongest(Players.play(Players.luck, it, quickness).beats) != null }
+            assertTrue(accused <= 1_000 * Habit.FALSE_ALARM, "$accused of 1000 at $quickness ms")
+        }
+    }
+
+    @Test
+    fun a_wait_does_not_hide_that_a_player_follows_the_light() {
+        // Always to the mark where the light has just been, with a wait after every move.
+        fun beat(index: Int, from: Mark, move: Mark?, light: Mark) = Beat(index, Act.ONE, index, index, from, move, light, light, 0)
+        val beats = (0 until 24).map { if (it % 2 == 0) beat(it, Mark.LEFT, Mark.LEFT, Mark.RIGHT) else beat(it, Mark.LEFT, null, Mark.LEFT) }
+        val habit = Habit.strongest(beats)!!
+        assertEquals(habit.chances, habit.times)
+        val pairs = beats.zipWithNext().filter { it.second.move != null }
+        assertTrue(pairs.all { (before, after) -> after.move == before.light })
     }
 
     @Test
@@ -58,5 +72,8 @@ class HabitTest {
         assertTrue(abs(Habit.atLeast(3, 3, .5) - .125) < 1e-12)
         assertTrue(abs(Habit.atLeast(0, 9, .2) - 1) < 1e-12)
         assertTrue(abs(Habit.atLeast(2, 4, 1.0 / 3) - 33.0 / 81) < 1e-12)
+        // 40 out of 40 is rarer than 39 out of 39, however small both chances are.
+        assertTrue(Habit.atLeast(40, 40, 1.0 / 3) < Habit.atLeast(39, 39, 1.0 / 3))
+        assertTrue(Habit.atLeast(40, 40, 1.0 / 3) > 0)
     }
 }

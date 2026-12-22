@@ -33,7 +33,11 @@ data class Habit(val kind: Kind, val times: Int, val chances: Int) {
     }
 
     companion object {
-        /** The chance that a player choosing by luck would be accused of any habit at all. */
+        /**
+         * The most often that a player choosing by luck may be told a habit. The bar for each candidate comes from it as if
+         * its occasions were fixed in advance. They are not quite, because a run depends on its own moves, so the limit is
+         * also checked by playing out thousands of such players at different speeds.
+         */
         const val FALSE_ALARM = 0.05
         private const val FEWEST_CASES = 6
 
@@ -59,7 +63,8 @@ data class Habit(val kind: Kind, val times: Int, val chances: Int) {
                 for (then in Mark.entries) test(Kind.After(first, then), next.count { it == then }, next.size, THIRD)
             }
             for (mark in Mark.entries) test(Kind.Favourite(mark), moves.count { it == mark }, moves.size, THIRD)
-            val afterLight = steps.zipWithNext()
+            // Beat by beat, waits included: the light that counts is the last one, even if it found the player waiting.
+            val afterLight = beats.zipWithNext().filter { it.second.move != null }
             test(Kind.FollowsLight, afterLight.count { (a, b) -> b.move == a.light }, afterLight.size, THIRD)
             test(Kind.NeverStays, pairs.count { it.first != it.second }, pairs.size, 2 * THIRD)
             val triples = moves.windowed(3).filter { it[0] != it[1] }
@@ -73,14 +78,16 @@ data class Habit(val kind: Kind, val times: Int, val chances: Int) {
 
         /** The chance of [times] or more successes in [chances] tries when each succeeds with probability [p]. */
         internal fun atLeast(times: Int, chances: Int, p: Double): Double {
+            // From the top down, so that the smallest chances keep their size and stay in order.
             var term = 1.0
-            repeat(chances) { term *= 1 - p }
-            var below = 0.0
-            for (k in 0 until times) {
-                below += term
+            for (i in 1..times) term *= (chances - times + i).toDouble() / i * p
+            repeat(chances - times) { term *= 1 - p }
+            var sum = 0.0
+            for (k in times..chances) {
+                sum += term
                 term *= (chances - k).toDouble() / (k + 1) * p / (1 - p)
             }
-            return (1 - below).coerceIn(0.0, 1.0)
+            return sum.coerceAtMost(1.0)
         }
     }
 }
