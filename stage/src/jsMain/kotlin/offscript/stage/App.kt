@@ -70,6 +70,9 @@ class App(
     private var quiet = 0.0
     private val understudy = Dice(options.get("understudy")?.toIntOrNull() ?: 0)
     private var understudyWaits = 1.0
+    private var muted = options.get("sound") == "off"
+    private var day = today()
+    private var untilNextLook = 0.0
 
     init {
         element.setAttribute("role", "img")
@@ -89,12 +92,11 @@ class App(
 
     /** Picks up the board and settings, at the start and after every change. */
     private fun settle() {
-        director.leader = keeper.ledger.board.leader(today())
+        day = today()
+        director.leader = keeper.ledger.board.leader(day)
         sound.volume = if (muted) 0.0 else keeper.ledger.settings.volume / 100.0
         if (director.scene == Director.Scene.HOUSE && !last.open) house()
     }
-
-    private var muted = options.get("sound") == "off"
 
     private fun tell(message: Message) {
         when (message) {
@@ -243,6 +245,12 @@ class App(
     }
 
     fun advance(seconds: Double) {
+        untilNextLook -= seconds
+        if (untilNextLook < 0 && director.scene == Director.Scene.HOUSE) {
+            untilNextLook = 20.0
+            // After midnight the board starts empty, even if nobody has touched the booth.
+            if (today() != day) settle()
+        }
         director.update(seconds)
         last.update(seconds)
         quiet += seconds

@@ -89,6 +89,14 @@ class LedgerTest {
     }
 
     @Test
+    fun every_sign_that_starts_a_formula_is_defused() {
+        for (sign in listOf("=", "+", "-", "@", "\t", "\uFF1D", "\uFF0B", "\uFF0D", "\uFF20")) {
+            val row = ledger(credit("AAA", 1, contact = "${sign}1+1")).board.csv().trim().split("\r\n")[1]
+            assertTrue(row.endsWith(",'${sign}1+1"), sign)
+        }
+    }
+
+    @Test
     fun ledger_and_orders_come_back_from_text() {
         val now = ledger(credit("AAA", 1)).after(Order.Change(Settings(event = "Summer Finals", volume = 30)))
         assertEquals(now, Ledger.decode(Ledger.encode(now)))

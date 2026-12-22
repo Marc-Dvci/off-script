@@ -49,11 +49,13 @@ data class Board(val credits: List<Credit> = emptyList(), val toBeat: String? = 
 
     /** Quotes a cell when needed, and defuses text that a spreadsheet would run as a formula. */
     private fun cell(text: String): String {
-        val safe = if (text.isNotEmpty() && text[0] in "=+-@\t") "'$text" else text
+        val safe = if (text.isNotEmpty() && text[0] in FORMULA) "'$text" else text
         return if (safe.any { it in ",\"\r\n" }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
     }
 
     companion object {
+        /** Signs that make a spreadsheet run a cell as a formula, in their narrow and their wide form. */
+        private const val FORMULA = "=+-@\t\r\uFF1D\uFF0B\uFF0D\uFF20"
         const val HEADER = "day,name,score,moves,written by the machine,habit,contact"
     }
 }

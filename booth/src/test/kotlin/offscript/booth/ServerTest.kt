@@ -110,7 +110,8 @@ class ServerTest {
         val said = heard.next()
         assertContains(said, "AAA")
         assertFalse("example.com" in said)
-        assertContains(get("/booth/ledger").body(), "fan@example.com")
+        assertFalse("example.com" in get("/booth/ledger").body())
+        assertContains(get("/booth/ledger?for=staff").body(), "fan@example.com")
     }
 
     @Test

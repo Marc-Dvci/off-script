@@ -78,7 +78,7 @@ class BrowserWire : Wire {
 }
 
 /** The booth server keeps the ledger in a file and passes messages on, so the two screens can be two computers. */
-class BoothKeeper(override var ledger: Ledger, events: dynamic) : Keeper {
+class BoothKeeper(override var ledger: Ledger, private val address: String, events: dynamic) : Keeper {
     private val listeners = mutableListOf<() -> Unit>()
     private var line: Promise<Any?> = Promise.resolve(null)
     private var underway = 0
@@ -92,7 +92,7 @@ class BoothKeeper(override var ledger: Ledger, events: dynamic) : Keeper {
     /** Fetches the ledger, unless an order of this screen is still on its way: its own answer will bring a newer one. */
     private fun refresh() {
         if (underway > 0) return
-        window.fetch("/booth/ledger").then { if (it.ok) it.text() else null }.then { body ->
+        window.fetch(address).then { if (it.ok) it.text() else null }.then { body ->
             val fresh = body?.let { Ledger.decode(it.unsafeCast<String>()) }
             if (fresh != null && underway == 0 && fresh != ledger) {
                 ledger = fresh
@@ -159,17 +159,18 @@ private fun post(path: String, body: String): Promise<Any?> {
 }
 
 /** Uses the booth server when it is the one serving this page, and the browser alone otherwise. */
-fun joinBooth(ready: (Keeper, Wire, onServer: Boolean) -> Unit) {
+fun joinBooth(staff: Boolean, ready: (Keeper, Wire, onServer: Boolean) -> Unit) {
     fun alone() = ready(BrowserKeeper(), BrowserWire(), false)
     // The booth server marks the page it serves.
     if (document.documentElement?.hasAttribute("data-booth") != true) return alone()
-    window.fetch("/booth/ledger").then { answer -> if (answer.ok) answer.text() else null }.then({ body ->
+    val address = if (staff) "/booth/ledger?for=staff" else "/booth/ledger"
+    window.fetch(address).then { answer -> if (answer.ok) answer.text() else null }.then({ body ->
         val ledger = body?.let { Ledger.decode(it.unsafeCast<String>()) }
         if (ledger == null) {
             alone()
         } else {
             val events = js("new EventSource('/booth/listen')")
-            ready(BoothKeeper(ledger, events), BoothWire(events), true)
+            ready(BoothKeeper(ledger, address, events), BoothWire(events), true)
         }
     }, { alone() })
 }

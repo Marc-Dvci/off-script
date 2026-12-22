@@ -69,7 +69,9 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
 
     private fun ledger(exchange: HttpExchange) {
         val all = journal.ledger
-        val shown = if (exchange.fromHere()) all else all.copy(board = all.board.withoutContacts())
+        // Contacts go to the staff desk only, and only on this computer.
+        val staff = exchange.fromHere() && exchange.requestURI.query == "for=staff"
+        val shown = if (staff) all else all.copy(board = all.board.withoutContacts())
         reply(exchange, 200, Ledger.encode(shown), "application/json")
     }
 

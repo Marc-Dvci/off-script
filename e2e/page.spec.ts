@@ -67,6 +67,19 @@ test('a second window follows the show, even when it opens in the middle', async
   await expect(queue.locator('.line.written, .line.off')).toHaveCount(4)
 })
 
+test('the board starts empty after midnight, without a touch', async ({ page }) => {
+  await page.clock.install({ time: new Date(2027, 2, 9, 23, 50) })
+  await open(page, '&view=both')
+  await finish(page)
+  await page.keyboard.type('ZED')
+  await page.keyboard.press('Enter')
+  await tick(page, 9500)
+  await expect(page.locator('.page .cast li .who')).toHaveText('ZED')
+  await page.clock.setSystemTime(new Date(2027, 2, 10, 0, 1))
+  await tick(page, 25_000)
+  await expect(page.locator('.page .nobody')).toBeVisible()
+})
+
 test('staff can set the run to beat, remove a run and export the day', async ({ page, context }) => {
   await open(page)
   await finish(page)
