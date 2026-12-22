@@ -39,7 +39,7 @@ class ReaderTest {
 
     @Test
     fun a_player_who_never_stays_put_leaves_only_two_choices() {
-        assertTrue(read(Players.neverStays) in .44.. .56)
+        assertTrue(read(Players.neverStays) in 0.44..0.56)
     }
 
     @Test

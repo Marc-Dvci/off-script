@@ -1,0 +1,113 @@
+import { expect, test } from '@playwright/test'
+import { begin, finish, open, play, scene, tick } from './show'
+
+test('a run goes from the title to the board and back to the title', async ({ page }) => {
+  const problems = await open(page)
+  expect(await scene(page)).toBe('HOUSE')
+  await finish(page)
+  const score = await page.locator('.last .total').textContent()
+  await expect(page.locator('.last .verdict')).toHaveText(/The machine wrote \d+ of your \d+ moves\. Luck would write \d+\./)
+  await page.keyboard.type('MRC')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.last .ask')).toHaveText('MRC, you are 1st today.')
+  await expect(page.locator('.last .cast li .points')).toHaveText(score!)
+  await tick(page, 9500)
+  expect(await scene(page)).toBe('HOUSE')
+  await expect(page.locator('.last')).toHaveCount(0)
+  await page.evaluate(() => window.offScript.draw())
+  expect(problems).toEqual([])
+})
+
+test('three keys are enough to play and to sign', async ({ page }) => {
+  await open(page)
+  await finish(page)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.letter.on .sort')).toHaveText('B')
+  for (let letter = 0; letter < 3; letter++) await page.keyboard.press('ArrowDown')
+  await expect(page.locator('.last .ask')).toHaveText('BAA, you are 1st today.')
+})
+
+test('nothing of one player is left for the next', async ({ page }) => {
+  await open(page)
+  await finish(page)
+  await page.keyboard.type('ONE')
+  await page.keyboard.press('Enter')
+  await tick(page, 9500)
+  await finish(page)
+  await expect(page.locator('.letter .sort')).toHaveText(['A', 'A', 'A'])
+  await expect(page.locator('.last .line').first().locator('.no')).toHaveText('1')
+  await page.keyboard.type('TWO')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.last .cast li')).toHaveCount(2)
+})
+
+test('a player who walks away gives the stage back', async ({ page }) => {
+  await open(page)
+  await begin(page)
+  await page.keyboard.press('ArrowLeft')
+  await tick(page, 12_000)
+  expect(await scene(page)).toBe('HOUSE')
+})
+
+test('a player who does not sign gives the stage back', async ({ page }) => {
+  await open(page)
+  await finish(page)
+  await tick(page, 26_000)
+  expect(await scene(page)).toBe('HOUSE')
+  expect(await page.evaluate(() => window.offScript.signed())).toBe(0)
+})
+
+test('names a booth does not want are sent back', async ({ page }) => {
+  await open(page)
+  await finish(page)
+  await page.keyboard.type('KKK')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.last .hint')).toHaveText('Three other letters, please.')
+  await page.keyboard.type('KAI')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.last .ask')).toContainText('KAI, you are 1st')
+})
+
+test('the stage can be played by touch', async ({ page }) => {
+  await open(page)
+  const stage = page.locator('canvas')
+  await stage.click({ position: { x: 480, y: 300 } })
+  await tick(page, 2700)
+  expect(await scene(page)).toBe('PLAY')
+  for (const x of [100, 800, 480]) {
+    await stage.click({ position: { x, y: 400 } })
+    await tick(page, 900)
+  }
+  expect(await page.evaluate(() => window.offScript.waiting())).toBe(true)
+})
+
+test('a held key counts once', async ({ page }) => {
+  await open(page, '&view=both')
+  await begin(page)
+  await page.keyboard.down('ArrowLeft')
+  for (let i = 0; i < 5; i++) await page.keyboard.down('ArrowLeft')
+  await tick(page, 1300)
+  await expect(page.locator('.page .line.written, .page .line.off')).toHaveCount(1)
+  await page.keyboard.up('ArrowLeft')
+})
+
+test('the board is still there after the browser is closed', async ({ page }) => {
+  await open(page)
+  await finish(page)
+  await page.keyboard.type('ZED')
+  await page.keyboard.press('Enter')
+  await open(page, '&view=both')
+  await expect(page.locator('.page .cast li .who')).toHaveText('ZED')
+})
+
+test('the game opens without a network after the first visit', async ({ page, context }) => {
+  await open(page)
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  await page.reload()
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  await context.setOffline(true)
+  await page.reload()
+  await page.waitForFunction(() => window.offScript !== undefined)
+  await begin(page)
+  expect(await play(page)).toBeGreaterThan(20)
+})

@@ -83,23 +83,24 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .last { animation: arrive .7s ease-out; display: grid; grid-template-columns: 52fr 48fr; z-index: 5; }
 @keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
 .last .copy { position: relative; overflow: hidden; }
-.last .columns { position: absolute; inset: 5cqh 1cqw 3cqh 4cqw; columns: 2; column-gap: 2cqw; column-fill: auto; font-size: min(1.62cqw, calc(46cqh / var(--rows, 24))); }
+.last .columns { position: absolute; inset: 5cqh 1cqw 3cqh 4cqw; columns: 2; column-gap: 2cqw; column-fill: auto; font-size: min(1.62cqw, calc(43cqh / var(--rows, 24))); }
 .last .line { break-inside: avoid; line-height: 1.98; }
 .last .line .note { display: none; }
 .last .line .no { width: 3.4ch; }
 .last .line.waited .text { white-space: normal; line-height: 1.3; }
 .last .heading { line-height: 2; text-align: left; padding-left: 2.2ch; break-inside: avoid; }
-.last .result { display: flex; flex-direction: column; justify-content: center; padding: 4cqh 5cqw 4cqh 3cqw; font-size: min(1.75cqw, 3.4cqh); line-height: 1.4; }
-.last .result .total { font-size: min(9.4cqw, 19cqh); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
-.last .verdict { margin-top: 1.1em; font-weight: 700; }
+.last .result { display: flex; flex-direction: column; justify-content: center; padding: 3cqh 5cqw 3cqh 3cqw; font-size: min(1.6cqw, 2.75cqh); line-height: 1.4; }
+.last .result .total { font-size: min(8.4cqw, 15cqh); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+.last .result .total span { font-size: .22em; font-weight: 400; letter-spacing: 0; margin-left: .7em; }
+.last .verdict { margin-top: .9em; font-weight: 700; }
 .last .habit { margin-top: .5em; font-style: italic; }
-.last .sign { margin-top: 2.2em; }
+.last .sign { margin-top: 1.7em; }
 .last .ask { font-weight: 700; margin-bottom: .5em; }
-.letters { display: flex; gap: 2.2ch; font-size: 2.2em; }
+.letters { display: flex; gap: 2.2ch; font-size: 1.9em; }
 .letter { display: flex; flex-direction: column; align-items: center; }
 .letter .sort { font-weight: 700; font-size: 2em; line-height: 1.05; min-width: 1.1ch; text-align: center; box-shadow: inset 0 -.06em #c3c5cb; }
 .letter.on .sort { color: var(--red); box-shadow: inset 0 -.08em var(--red); }
-.letter button { font-size: .5em; padding: .3em .9em; color: var(--grey); }
+.letter button { font-size: .5em; padding: .15em .9em; color: var(--grey); }
 .last .hint { margin-top: .9em; color: var(--grey); }
 .last .hint.no { color: var(--red); }
 .last .done, .last .print { margin-top: 1.1em; font-weight: 700; padding: .35em 0; box-shadow: inset 0 -.12em var(--ink); }

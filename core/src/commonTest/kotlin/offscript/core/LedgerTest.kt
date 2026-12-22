@@ -92,7 +92,9 @@ class LedgerTest {
     fun ledger_and_orders_come_back_from_text() {
         val now = ledger(credit("AAA", 1)).after(Order.Change(Settings(event = "Summer Finals", volume = 30)))
         assertEquals(now, Ledger.decode(Ledger.encode(now)))
-        val orders = listOf(Order.Sign(credit("AAA", 1)), Order.Remove("x"), Order.ToBeat(null), Order.Clear(day), Order.ForgetContacts, Order.Change(Settings()))
+        val orders = listOf(
+            Order.Sign(credit("AAA", 1)), Order.Remove("x"), Order.ToBeat(null), Order.Clear(day), Order.ForgetContacts, Order.Change(Settings()),
+        )
         for (order in orders) assertEquals(order, Ledger.decodeOrder(Ledger.encode(order)))
         assertNull(Ledger.decode("{\"board\":"))
         assertNull(Ledger.decodeOrder("{}"))

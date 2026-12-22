@@ -54,6 +54,7 @@ internal class Line(parent: Element, private val index: Int, act: Act) {
         val left = (wide - long * size) / 2 + 8
         val drawing = word.svg("svg", "class" to "red", "viewBox" to "${-pad} -78 ${wide + 2 * pad} ${high + 78}", "aria-hidden" to "true")
         drawing.setAttribute("style", "left:${-pad / 100}em;width:${(wide + 2 * pad) / 100}em")
+
         fun path(points: List<Pair<Double, Double>>, thick: Double, order: Int) {
             val d = Pencil.smooth(points, 6).withIndex().joinToString("") { (i, p) -> "${if (i == 0) "M" else "L"}${p.first.fixed()} ${p.second.fixed()}" }
             drawing.svg("path", "d" to d, "stroke-width" to thick, "pathLength" to 1, "style" to "--o:$order")

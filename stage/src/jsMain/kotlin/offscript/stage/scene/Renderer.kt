@@ -231,8 +231,11 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
 
     private class Pass(val from: Target, val to: Target, val x: Double, val y: Double) {
         operator fun component1() = from
+
         operator fun component2() = to
+
         operator fun component3() = x
+
         operator fun component4() = y
     }
 
@@ -406,6 +409,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         fun cloud(): ByteArray {
             val dice = Dice(41)
             val layers = listOf(6, 12, 24).map { cells -> cells to DoubleArray(cells * cells * cells) { dice.nextDouble() } }
+
             fun sample(cells: Int, grid: DoubleArray, x: Double, y: Double, z: Double): Double {
                 fun ease(t: Double) = t * t * (3 - 2 * t)
                 val x0 = floor(x).toInt()
@@ -415,9 +419,13 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
                 val fy = ease(y - y0)
                 val fz = ease(z - z0)
                 var sum = 0.0
-                for (k in 0..1) for (j in 0..1) for (i in 0..1) {
-                    val w = (if (i == 0) 1 - fx else fx) * (if (j == 0) 1 - fy else fy) * (if (k == 0) 1 - fz else fz)
-                    sum += w * grid[((z0 + k) % cells * cells + (y0 + j) % cells) * cells + (x0 + i) % cells]
+                for (k in 0..1) {
+                    for (j in 0..1) {
+                        for (i in 0..1) {
+                            val w = (if (i == 0) 1 - fx else fx) * (if (j == 0) 1 - fy else fy) * (if (k == 0) 1 - fz else fz)
+                            sum += w * grid[((z0 + k) % cells * cells + (y0 + j) % cells) * cells + (x0 + i) % cells]
+                        }
+                    }
                 }
                 return sum
             }

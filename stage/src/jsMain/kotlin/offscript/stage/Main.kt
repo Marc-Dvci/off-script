@@ -62,6 +62,7 @@ private fun open(
     try {
         val app = App(place, sources, keeper, wire, page, options)
         wait.classList.add("gone")
+        window.setTimeout({ wait.remove() }, 900)
         window.asDynamic().offScript = app.handle()
         if (options.get("clock") != "manual") app.run()
     } catch (problem: Throwable) {

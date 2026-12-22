@@ -16,6 +16,7 @@ private const val HELP = """Off Script, for a booth without a network.
 
 fun main(arguments: Array<String>) {
     val options = arguments.toList()
+
     fun after(name: String) = options.getOrNull(options.indexOf(name) + 1).takeIf { name in options }
     if ("--help" in options) {
         print(HELP)

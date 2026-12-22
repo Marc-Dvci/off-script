@@ -7,7 +7,7 @@ kotlin {
     jvmToolchain(17)
 }
 
-val web: Configuration by configurations.creating { isCanBeConsumed = false }
+val web: Configuration = configurations.create("web") { isCanBeConsumed = false }
 
 dependencies {
     implementation(project(":core"))
@@ -27,7 +27,7 @@ tasks.test {
     useJUnitPlatform()
 }
 
-/** Everything in one file: java -jar off-script-booth.jar */
+// Everything in one file: java -jar off-script-booth.jar
 val boothJar = tasks.register<Jar>("boothJar") {
     group = "distribution"
     archiveFileName = "off-script-booth.jar"
@@ -40,7 +40,7 @@ val boothJar = tasks.register<Jar>("boothJar") {
     exclude("META-INF/*.SF", "META-INF/versions/**/module-info.class", "module-info.class")
 }
 
-/** A folder with a program that starts by double click and brings its own Java. */
+// A folder with a program that starts by double click and brings its own Java.
 tasks.register<Exec>("boothApp") {
     group = "distribution"
     dependsOn(boothJar)

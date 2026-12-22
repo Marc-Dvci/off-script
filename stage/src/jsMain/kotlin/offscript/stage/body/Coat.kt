@@ -28,13 +28,17 @@ class Coat {
     private class Link(val a: Int, val b: Int, val length: Double, val give: Double)
 
     init {
-        for (panel in 0 until PANELS) for (row in 0 until ROWS) for (column in 0 until COLUMNS) {
-            link(panel, row, column, 0, 1, 1.0)
-            link(panel, row, column, 1, 0, 1.0)
-            link(panel, row, column, 1, 1, .5)
-            link(panel, row, column, 1, -1, .5)
-            link(panel, row, column, 0, 2, .25)
-            link(panel, row, column, 2, 0, .25)
+        for (panel in 0 until PANELS) {
+            for (row in 0 until ROWS) {
+                for (column in 0 until COLUMNS) {
+                    link(panel, row, column, 0, 1, 1.0)
+                    link(panel, row, column, 1, 0, 1.0)
+                    link(panel, row, column, 1, 1, .5)
+                    link(panel, row, column, 1, -1, .5)
+                    link(panel, row, column, 0, 2, .25)
+                    link(panel, row, column, 2, 0, .25)
+                }
+            }
         }
     }
 
@@ -55,8 +59,10 @@ class Coat {
         val down = row / (ROWS - 1.0)
         val across = column / (COLUMNS - 1.0)
         val angle = side * (VENT + (WRAP - VENT) * across)
+        // Cut away towards the front, like a tailcoat.
+        val long = LENGTH * (1 - .42 * across * across)
         val flare = .82 + .30 * sin(PI * minOf(1.0, down * 4.2) * .5) + .55 * down + .16 * down * sin(across * PI * 4)
-        return Vec3(sin(angle) * .158 * flare, .105 - LENGTH * down, .004 + cos(angle) * .118 * flare)
+        return Vec3(sin(angle) * .158 * flare, .105 - long * down, .004 + cos(angle) * .118 * flare)
     }
 
     /** Puts the cloth back to hanging straight, for a new player. */
@@ -185,32 +191,40 @@ class Coat {
     }
 
     private fun shade() {
-        for (panel in 0 until PANELS) for (row in 0 until ROWS) for (column in 0 until COLUMNS) {
-            val i = id(panel, row, column)
-            val across = load(now, id(panel, row, minOf(column + 1, COLUMNS - 1))) - load(now, id(panel, row, maxOf(column - 1, 0)))
-            val down = load(now, id(panel, minOf(row + 1, ROWS - 1), column)) - load(now, id(panel, maxOf(row - 1, 0), column))
-            val normal = (across cross down).normalized() * if (panel == 0) 1.0 else -1.0
-            val p = load(now, i)
-            val o = i * STRIDE
-            vertices[o] = p.x.toFloat()
-            vertices[o + 1] = p.y.toFloat()
-            vertices[o + 2] = p.z.toFloat()
-            vertices[o + 3] = normal.x.toFloat()
-            vertices[o + 4] = normal.y.toFloat()
-            vertices[o + 5] = normal.z.toFloat()
-            vertices[o + 6] = (row / (ROWS - 1f))
-            vertices[o + 7] = (column / (COLUMNS - 1f))
+        for (panel in 0 until PANELS) {
+            for (row in 0 until ROWS) {
+                for (column in 0 until COLUMNS) {
+                    val i = id(panel, row, column)
+                    val across = load(now, id(panel, row, minOf(column + 1, COLUMNS - 1))) - load(now, id(panel, row, maxOf(column - 1, 0)))
+                    val down = load(now, id(panel, minOf(row + 1, ROWS - 1), column)) - load(now, id(panel, maxOf(row - 1, 0), column))
+                    val normal = (across cross down).normalized() * if (panel == 0) 1.0 else -1.0
+                    val p = load(now, i)
+                    val o = i * STRIDE
+                    vertices[o] = p.x.toFloat()
+                    vertices[o + 1] = p.y.toFloat()
+                    vertices[o + 2] = p.z.toFloat()
+                    vertices[o + 3] = normal.x.toFloat()
+                    vertices[o + 4] = normal.y.toFloat()
+                    vertices[o + 5] = normal.z.toFloat()
+                    vertices[o + 6] = (row / (ROWS - 1f))
+                    vertices[o + 7] = (column / (COLUMNS - 1f))
+                }
+            }
         }
     }
 
     private fun triangles(): IntArray {
         val out = mutableListOf<Int>()
-        for (panel in 0 until PANELS) for (row in 0 until ROWS - 1) for (column in 0 until COLUMNS - 1) {
-            val a = id(panel, row, column)
-            val b = id(panel, row, column + 1)
-            val c = id(panel, row + 1, column)
-            val d = id(panel, row + 1, column + 1)
-            out += listOf(a, c, b, b, c, d)
+        for (panel in 0 until PANELS) {
+            for (row in 0 until ROWS - 1) {
+                for (column in 0 until COLUMNS - 1) {
+                    val a = id(panel, row, column)
+                    val b = id(panel, row, column + 1)
+                    val c = id(panel, row + 1, column)
+                    val d = id(panel, row + 1, column + 1)
+                    out += listOf(a, c, b, b, c, d)
+                }
+            }
         }
         return out.toIntArray()
     }
@@ -229,7 +243,7 @@ class Coat {
         private const val COLUMNS = 13
         private const val ROWS = 17
         private const val PINNED = 3
-        private const val LENGTH = .78
+        private const val LENGTH = .84
         private const val VENT = .05
         private const val WRAP = 2.35
         private const val STEP = 1.0 / 240

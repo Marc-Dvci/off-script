@@ -54,7 +54,18 @@ class Sound {
         press.attack.value = .003
         press.release.value = .18
         master.connect(press)
-        press.connect(c.destination)
+        // A second, much harder one stops the loudest hits from clipping.
+        val limit = c.createDynamicsCompressor()
+        limit.threshold.value = -5
+        limit.knee.value = 0
+        limit.ratio.value = 20
+        limit.attack.value = .001
+        limit.release.value = .08
+        val room = c.createGain()
+        room.gain.value = .84
+        press.connect(limit)
+        limit.connect(room)
+        room.connect(c.destination)
         dry = c.createGain()
         dry.connect(master)
         hall = c.createConvolver()
@@ -130,14 +141,16 @@ class Sound {
 
     private fun noise() = dice.nextDouble() * 2 - 1
 
-    private val hands = List(420) { Triple(dice.nextDouble().pow(1.4) * 3.0, .25 + .75 * dice.nextDouble(), 700 + 1500 * dice.nextDouble()) }.sortedBy { it.first }
+    /** When each clap falls, how loud it is, and its pitch. */
+    private val hands = List(420) { Triple(dice.nextDouble().pow(1.4) * 3.0, .25 + .75 * dice.nextDouble(), 700 + 1500 * dice.nextDouble()) }
+        .sortedBy { it.first }
 
     private fun clapping(t: Double, channel: Int): Double {
         var sum = 0.0
         for ((i, hand) in hands.withIndex()) {
             val (at, loud, pitch) = hand
             if (at > t) break
-            if (t - at > .03 || i % 2 != channel && i % 5 != 0) continue
+            if (t - at > .03 || (i % 2 != channel && i % 5 != 0)) continue
             sum += noise() * loud * exp(-(t - at) * 190) * (.6 + .4 * sin(2 * PI * pitch * (t - at)))
         }
         return sum * min(1.0, t * 5) * exp(-maxOf(0.0, t - 1.6) * 1.4) * .5
@@ -229,12 +242,17 @@ class Sound {
     private fun drum(step: Int, at: Double, eighth: Double) {
         val place = step % 8
         val busy = heat.coerceIn(0.0, 1.0)
+
         fun chance(p: Double) = dice.nextDouble() < p
         val swing = if (step % 2 == 1) eighth * .16 else 0.0
-        if (place == 0 || place == 5 && chance(.4 + .4 * busy) || place == 3 && chance(.25 * busy)) hit("kick", .62, room = .12, at = at + swing)
+        if (place == 0 || (place == 5 && chance(.4 + .4 * busy)) || (place == 3 && chance(.25 * busy))) hit("kick", .62, room = .12, at = at + swing)
         if (place == 2 || place == 6) hit("brush", .40 + .2 * busy, .15, wobble(.1), .2, at + swing)
         if (chance(.35 + .5 * busy)) hit("hat", .16 + .1 * busy, .3, wobble(.2), .05, at + swing)
-        if (place % 2 == 1 && chance(.18 + .5 * busy)) hit(if (chance(.5)) "low" else "high", .26 + .26 * busy, if (place < 4) -.35 else .35, wobble(.08), .3, at + swing)
+        if (place % 2 == 1 &&
+            chance(.18 + .5 * busy)
+        ) {
+            hit(if (chance(.5)) "low" else "high", .26 + .26 * busy, if (place < 4) -.35 else .35, wobble(.08), .3, at + swing)
+        }
         if (place == 7 && chance(.5 * busy)) for (i in 0..2) hit("high", .22 + .1 * i, .3 - .3 * i, 1.0 - .1 * i, .3, at + swing + i * eighth / 3)
     }
 

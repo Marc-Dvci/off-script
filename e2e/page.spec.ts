@@ -1,0 +1,121 @@
+import { AxeBuilder } from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+import { begin, finish, open, play, scene, tick } from './show'
+
+test('the queue sees that a line is written, and what it says only after the move', async ({ page }) => {
+  await open(page, '&view=both')
+  await begin(page)
+  for (let move = 0; move < 12; move++) {
+    const line = page.locator('.page .line').last()
+    await expect(line.locator('.word')).toHaveClass(/sealed/)
+    expect(await line.innerHTML()).not.toMatch(/LEFT|MIDDLE|RIGHT/)
+    await page.keyboard.press('ArrowRight')
+    await expect(line.locator('.word')).not.toHaveClass(/sealed/)
+    await expect(line.locator('.mark')).toHaveText(/^(LEFT|MIDDLE|RIGHT)$/)
+    await tick(page, 900)
+    if ((await scene(page)) !== 'PLAY') break
+  }
+})
+
+test('the bar is as wide for every mark', async ({ page }) => {
+  await open(page, '&view=both')
+  await begin(page)
+  const widths = new Set<number>()
+  for (let move = 0; move < 8; move++) {
+    widths.add(await page.locator('.page .line').last().locator('.word').evaluate(word => word.getBoundingClientRect().width))
+    await page.keyboard.press(move % 2 ? 'ArrowLeft' : 'ArrowRight')
+    await tick(page, 900)
+  }
+  expect(widths.size).toBe(1)
+})
+
+test('a wrong line is corrected in red, and the counts follow', async ({ page }) => {
+  await open(page, '&view=both')
+  await begin(page)
+  await play(page)
+  const off = await page.locator('.page:not(.last) .line.off').count()
+  const written = await page.locator('.page:not(.last) .line.written').count()
+  expect(off).toBeGreaterThan(0)
+  await expect(page.locator('.page:not(.last) .line.off').first().locator('svg.red path').first()).toBeAttached()
+  const [left, right] = await page.locator('.tally b').allTextContents()
+  // Old lines leave the page, so the counts can only be higher.
+  expect(Number(left)).toBeGreaterThanOrEqual(written)
+  expect(Number(right)).toBeGreaterThanOrEqual(off)
+})
+
+test('no line runs off the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await open(page, '&view=both')
+  await begin(page)
+  await play(page)
+  const over = await page.locator('.page:not(.last) .line').evaluateAll(lines =>
+    lines.filter(line => [...line.children].some(child => child.getBoundingClientRect().right > line.closest('.page')!.getBoundingClientRect().right)).length)
+  expect(over).toBe(0)
+})
+
+test('a second window follows the show, even when it opens in the middle', async ({ page, context }) => {
+  await open(page)
+  await begin(page)
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowLeft']) {
+    await page.keyboard.press(key)
+    await tick(page, 1000)
+  }
+  const queue = await context.newPage()
+  await queue.goto('/?view=page')
+  await expect(queue.locator('.line.written, .line.off')).toHaveCount(3)
+  await page.keyboard.press('ArrowDown')
+  await expect(queue.locator('.line.written, .line.off')).toHaveCount(4)
+})
+
+test('staff can set the run to beat, remove a run and export the day', async ({ page, context }) => {
+  await open(page)
+  await finish(page)
+  await page.keyboard.type('ZED')
+  await page.keyboard.press('Enter')
+  const desk = await context.newPage()
+  await desk.goto('/?view=staff')
+  await expect(desk.locator('tbody tr')).toHaveCount(1)
+  await desk.getByRole('button', { name: 'Make it the run to beat' }).click()
+  await expect(desk.getByRole('button', { name: 'To beat (undo)' })).toBeVisible()
+  const download = desk.waitForEvent('download')
+  await desk.getByRole('button', { name: /Download/ }).click()
+  expect((await download).suggestedFilename()).toMatch(/^off-script-\d{4}-\d\d-\d\d\.csv$/)
+  await desk.getByRole('button', { name: 'Remove' }).click()
+  await expect(desk.getByText('Nobody has signed yet.')).toBeVisible()
+  expect(await page.evaluate(() => window.offScript.signed())).toBe(0)
+})
+
+test('a contact is asked for only when staff turn it on, and needs a tick', async ({ page, context }) => {
+  const desk = await context.newPage()
+  await desk.goto('/?view=staff')
+  await desk.getByLabel('Ask players for an email').check()
+  await open(page)
+  await finish(page)
+  await page.keyboard.type('ZED')
+  await page.keyboard.press('Enter')
+  await page.getByLabel('Email, optional').fill('fan@example.com')
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await expect(page.locator('.last .hint')).toHaveText('Tick the box, or leave the line empty.')
+  await page.locator('.agree input').check()
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await expect(page.locator('.last .ask')).toContainText('ZED, you are 1st')
+  await desk.getByRole('button', { name: 'Forget all contacts' }).click()
+  expect(await page.evaluate(() => localStorage.getItem('off-script.ledger'))).not.toContain('example.com')
+})
+
+for (const [name, path] of [['the queue\'s screen', '/?view=page'], ['the staff desk', '/?view=staff']]) {
+  test(`${name} has no accessibility faults`, async ({ page }) => {
+    await page.goto(path)
+    await expect(page.locator('.page, .desk')).toBeVisible()
+    const report = await new AxeBuilder({ page }).analyze()
+    expect(report.violations.map(fault => `${fault.id}: ${fault.nodes[0]?.html}`)).toEqual([])
+  })
+}
+
+test('the player\'s last page has no accessibility faults', async ({ page }) => {
+  await open(page)
+  await finish(page)
+  await page.waitForTimeout(800)
+  const report = await new AxeBuilder({ page }).analyze()
+  expect(report.violations.map(fault => `${fault.id}: ${fault.nodes[0]?.html}`)).toEqual([])
+})

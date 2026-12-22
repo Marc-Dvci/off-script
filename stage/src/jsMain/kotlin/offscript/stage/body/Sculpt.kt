@@ -186,6 +186,7 @@ object Sculpt {
         val ny = ((high.y - low.y) / cell).toInt() + 2
         val nz = ((high.z - low.z) / cell).toInt() + 2
         val field = FloatArray(nx * ny * nz) { FAR }
+
         fun distance(x: Double, y: Double, z: Double): Double {
             var d = 1e3
             for (part in parts) {
@@ -196,61 +197,83 @@ object Sculpt {
             return d
         }
         val reach = BLOCK * cell * 1.0
-        for (bz in 0 until nz step BLOCK) for (by in 0 until ny step BLOCK) for (bx in 0 until nx step BLOCK) {
-            val half = BLOCK / 2.0
-            if (abs(distance(low.x + (bx + half) * cell, low.y + (by + half) * cell, low.z + (bz + half) * cell)) > reach) {
-                val inside = distance(low.x + (bx + half) * cell, low.y + (by + half) * cell, low.z + (bz + half) * cell) < 0
-                if (inside) {
-                    for (z in bz until min(bz + BLOCK, nz)) for (y in by until min(by + BLOCK, ny)) for (x in bx until min(bx + BLOCK, nx)) {
-                        field[(z * ny + y) * nx + x] = -FAR
+        for (bz in 0 until nz step BLOCK) {
+            for (by in 0 until ny step BLOCK) {
+                for (bx in 0 until nx step BLOCK) {
+                    val half = BLOCK / 2.0
+                    if (abs(distance(low.x + (bx + half) * cell, low.y + (by + half) * cell, low.z + (bz + half) * cell)) > reach) {
+                        val inside = distance(low.x + (bx + half) * cell, low.y + (by + half) * cell, low.z + (bz + half) * cell) < 0
+                        if (inside) {
+                            for (z in bz until min(bz + BLOCK, nz)) {
+                                for (y in by until min(by + BLOCK, ny)) {
+                                    for (x in bx until min(bx + BLOCK, nx)) {
+                                        field[(z * ny + y) * nx + x] = -FAR
+                                    }
+                                }
+                            }
+                        }
+                        continue
+                    }
+                    for (z in bz until min(bz + BLOCK, nz)) {
+                        for (y in by until min(by + BLOCK, ny)) {
+                            for (x in bx until min(bx + BLOCK, nx)) {
+                                field[(z * ny + y) * nx + x] = distance(low.x + x * cell, low.y + y * cell, low.z + z * cell).toFloat()
+                            }
+                        }
                     }
                 }
-                continue
-            }
-            for (z in bz until min(bz + BLOCK, nz)) for (y in by until min(by + BLOCK, ny)) for (x in bx until min(bx + BLOCK, nx)) {
-                field[(z * ny + y) * nx + x] = distance(low.x + x * cell, low.y + y * cell, low.z + z * cell).toFloat()
             }
         }
 
         val index = IntArray(nx * ny * nz) { -1 }
         val points = mutableListOf<Vec3>()
-        for (z in 0 until nz - 1) for (y in 0 until ny - 1) for (x in 0 until nx - 1) {
-            var crossings = 0
-            var sx = 0.0
-            var sy = 0.0
-            var sz = 0.0
-            for (edge in EDGES) {
-                val a = edge[0]
-                val b = edge[1]
-                val va = field[((z + (a shr 2)) * ny + y + ((a shr 1) and 1)) * nx + x + (a and 1)]
-                val vb = field[((z + (b shr 2)) * ny + y + ((b shr 1) and 1)) * nx + x + (b and 1)]
-                if ((va < 0) == (vb < 0)) continue
-                val t = (va / (va - vb)).toDouble()
-                sx += (a and 1) + ((b and 1) - (a and 1)) * t
-                sy += ((a shr 1) and 1) + (((b shr 1) and 1) - ((a shr 1) and 1)) * t
-                sz += (a shr 2) + ((b shr 2) - (a shr 2)) * t
-                crossings++
+        for (z in 0 until nz - 1) {
+            for (y in 0 until ny - 1) {
+                for (x in 0 until nx - 1) {
+                    var crossings = 0
+                    var sx = 0.0
+                    var sy = 0.0
+                    var sz = 0.0
+                    for (edge in EDGES) {
+                        val a = edge[0]
+                        val b = edge[1]
+                        val va = field[((z + (a shr 2)) * ny + y + ((a shr 1) and 1)) * nx + x + (a and 1)]
+                        val vb = field[((z + (b shr 2)) * ny + y + ((b shr 1) and 1)) * nx + x + (b and 1)]
+                        if ((va < 0) == (vb < 0)) continue
+                        val t = (va / (va - vb)).toDouble()
+                        sx += (a and 1) + ((b and 1) - (a and 1)) * t
+                        sy += ((a shr 1) and 1) + (((b shr 1) and 1) - ((a shr 1) and 1)) * t
+                        sz += (a shr 2) + ((b shr 2) - (a shr 2)) * t
+                        crossings++
+                    }
+                    if (crossings == 0) continue
+                    index[(z * ny + y) * nx + x] = points.size
+                    points += Vec3(low.x + (x + sx / crossings) * cell, low.y + (y + sy / crossings) * cell, low.z + (z + sz / crossings) * cell)
+                }
             }
-            if (crossings == 0) continue
-            index[(z * ny + y) * nx + x] = points.size
-            points += Vec3(low.x + (x + sx / crossings) * cell, low.y + (y + sy / crossings) * cell, low.z + (z + sz / crossings) * cell)
         }
         val triangles = mutableListOf<Int>()
+
         fun quad(a: Int, b: Int, c: Int, d: Int, flip: Boolean) {
             if (a < 0 || b < 0 || c < 0 || d < 0) return
             if (flip) triangles += listOf(a, c, b, a, d, c) else triangles += listOf(a, b, c, a, c, d)
         }
+
         fun cellAt(x: Int, y: Int, z: Int) = index[(z * ny + y) * nx + x]
-        for (z in 1 until nz - 1) for (y in 1 until ny - 1) for (x in 1 until nx - 1) {
-            val here = field[(z * ny + y) * nx + x] < 0
-            if (here != field[(z * ny + y) * nx + x + 1] < 0) {
-                quad(cellAt(x, y - 1, z - 1), cellAt(x, y, z - 1), cellAt(x, y, z), cellAt(x, y - 1, z), !here)
-            }
-            if (here != field[(z * ny + y + 1) * nx + x] < 0) {
-                quad(cellAt(x - 1, y, z - 1), cellAt(x - 1, y, z), cellAt(x, y, z), cellAt(x, y, z - 1), !here)
-            }
-            if (here != field[((z + 1) * ny + y) * nx + x] < 0) {
-                quad(cellAt(x - 1, y - 1, z), cellAt(x, y - 1, z), cellAt(x, y, z), cellAt(x - 1, y, z), !here)
+        for (z in 1 until nz - 1) {
+            for (y in 1 until ny - 1) {
+                for (x in 1 until nx - 1) {
+                    val here = field[(z * ny + y) * nx + x] < 0
+                    if (here != field[(z * ny + y) * nx + x + 1] < 0) {
+                        quad(cellAt(x, y - 1, z - 1), cellAt(x, y, z - 1), cellAt(x, y, z), cellAt(x, y - 1, z), !here)
+                    }
+                    if (here != field[(z * ny + y + 1) * nx + x] < 0) {
+                        quad(cellAt(x - 1, y, z - 1), cellAt(x - 1, y, z), cellAt(x, y, z), cellAt(x, y, z - 1), !here)
+                    }
+                    if (here != field[((z + 1) * ny + y) * nx + x] < 0) {
+                        quad(cellAt(x - 1, y - 1, z), cellAt(x, y - 1, z), cellAt(x, y, z), cellAt(x - 1, y, z), !here)
+                    }
+                }
             }
         }
 

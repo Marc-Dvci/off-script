@@ -50,8 +50,8 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
             val host = exchange.requestHeaders.getFirst("Host").orEmpty()
             val origin = exchange.requestHeaders.getFirst("Origin")
             val name = host.substringBeforeLast(':')
-            val known = name == "localhost" || name == "127.0.0.1" || lan && name.matches(ADDRESS)
-            if (!known || origin != null && origin != "http://$host") reply(exchange, 403, "Not from here") else answer()
+            val known = name == "localhost" || name == "127.0.0.1" || (lan && name.matches(ADDRESS))
+            if (!known || (origin != null && origin != "http://$host")) reply(exchange, 403, "Not from here") else answer()
         } catch (_: IOException) {
             exchange.close()
         }

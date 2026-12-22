@@ -39,6 +39,7 @@ import kotlin.math.sqrt
 /** Today at the booth, as 2027-03-09. */
 fun today(): String {
     val now = Date()
+
     fun two(n: Int) = n.toString().padStart(2, '0')
     return "${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}"
 }
@@ -193,6 +194,7 @@ class App(
         val now = BooleanArray(3)
         for (i in 0 until (pads.length as Int)) {
             val one = pads[i] ?: continue
+
             fun down(button: Int) = one.buttons[button]?.pressed == true
             val x = (one.axes[0] as? Double) ?: 0.0
             now[0] = now[0] || down(14) || down(2) || x < -.6
@@ -217,7 +219,10 @@ class App(
     private fun doors(): HTMLElement = place.add("nav", "doors") {
         setAttribute("aria-label", "Other screens")
         val both = options.get("view") == "both"
-        for ((view, name) in listOf((if (both) "stage" else "both") to (if (both) "Stage only" else "Both screens"), "page" to "The queue's screen", "staff" to "Staff desk")) {
+        for ((view, name) in listOf(
+            (if (both) "stage" else "both") to (if (both) "Stage only" else "Both screens"), "page" to "The queue's screen",
+            "staff" to "Staff desk",
+        )) {
             (add("a", text = name) as HTMLAnchorElement).apply {
                 href = "?view=$view"
                 if (view == "page" || view == "staff") target = "_blank"
@@ -265,6 +270,7 @@ class App(
 
     fun run() {
         var before = window.performance.now()
+
         fun next(now: Double) {
             val seconds = (now - before) / 1000
             before = now
@@ -291,6 +297,7 @@ class App(
 
     private fun awake() {
         val lock = window.navigator.asDynamic().wakeLock ?: return
+
         fun ask() {
             if (document.asDynamic().visibilityState == "visible") lock.request("screen").then({ }, { })
         }

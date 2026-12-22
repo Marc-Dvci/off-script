@@ -33,6 +33,7 @@ object Pencil {
     /** The strokes of a word, from the left edge, one unit high, and how wide it is. */
     fun word(text: String, seed: Int): Pair<Double, List<Stroke>> {
         val dice = Dice(seed)
+
         fun shake(size: Double) = (dice.nextDouble() - .5) * size
         var x = 0.0
         val out = mutableListOf<Stroke>()
@@ -51,6 +52,7 @@ object Pencil {
     /** A quick line through a word that is [wide] units long. */
     fun through(wide: Double, seed: Int): Stroke {
         val dice = Dice(seed)
+
         fun shake() = (dice.nextDouble() - .5) * .16
         return Stroke(listOf(-.12 to .62 + shake(), wide * .3 to .52 + shake() * .6, wide * .7 to .56 + shake() * .6, wide + .14 to .42 + shake()))
     }
@@ -66,6 +68,7 @@ object Pencil {
             val p3 = points[minOf(i + 2, points.size - 1)]
             for (k in 0 until pieces) {
                 val t = k.toDouble() / pieces
+
                 fun at(a: Double, b: Double, c: Double, d: Double) =
                     .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t)
                 out += at(p0.first, p1.first, p2.first, p3.first) to at(p0.second, p1.second, p2.second, p3.second)
@@ -77,6 +80,7 @@ object Pencil {
     /** The scribble across a pale copy on the stage: a ribbon of triangles facing the camera. */
     fun scribble(x: Double, seed: Int): Pair<FloatArray, IntArray> {
         val dice = Dice(seed)
+
         fun shake(size: Double) = (dice.nextDouble() - .5) * size
         val side = if (dice.nextDouble() < .5) -1.0 else 1.0
         val turns = listOf(-.50 to 1.52, .58 to 1.72, -.46 to 1.16, .54 to 1.30, -.52 to .70, .50 to .88, -.38 to .34)

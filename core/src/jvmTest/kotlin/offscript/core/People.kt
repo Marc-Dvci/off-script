@@ -15,6 +15,7 @@ fun main(arguments: Array<String>) {
     val throws = listOf("rock", "paper", "scissors")
     val rows = File(arguments.first()).readLines()
     val names = rows.first().split(",")
+
     fun List<String>.at(name: String) = this[names.indexOf(name)]
     val games = rows.drop(1).map { it.split(",") }.filter { it.at("player_move") in throws }.groupBy { it.at("game_id") }
     val people = games.values.flatMap { game ->
@@ -48,7 +49,12 @@ private fun report(name: String, people: List<List<Pair<Mark, Mark>>>) {
     val late = calls.flatMap { it.drop(MOVES * 5 / 9) }
     val sure = calls.flatten().filter { it.second >= Rules().hideAbove }
     println("$name: ${people.size} players, the first $MOVES moves of each")
-    println("  written correctly: %.1f%% (95%% range %.1f to %.1f), luck gives 33.3%%".format(mean * 100, (mean - 1.96 * error) * 100, (mean + 1.96 * error) * 100))
+    println(
+        "  written correctly: %.1f%% (95%% range %.1f to %.1f), luck gives 33.3%%".format(
+            mean * 100, (mean - 1.96 * error) * 100,
+            (mean + 1.96 * error) * 100,
+        ),
+    )
     println("  in the last four ninths, as in act two: %.1f%%".format(late.count { it.first } * 100.0 / late.size))
     println("  when sure enough to hide it: %.1f%% of %d lines".format(sure.count { it.first } * 100.0 / sure.size, sure.size))
     println("  went to the mark it found least likely: %.1f%%".format(calls.flatten().count { it.third } * 100.0 / calls.flatten().size))

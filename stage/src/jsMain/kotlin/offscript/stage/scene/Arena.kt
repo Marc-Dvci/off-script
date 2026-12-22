@@ -38,6 +38,7 @@ class Arena(canvas: Canvas) {
 
         val seats = mutableListOf<Float>()
         val lights = mutableListOf<Float>()
+
         fun sit(radius: Double, angle: Double, y: Double) {
             val p = Vec3(sin(angle) * radius, y, CENTRE - cos(angle) * radius)
             val self = dice.nextDouble()
@@ -48,6 +49,7 @@ class Arena(canvas: Canvas) {
                 lights += listOf(p.x + hand, p.y + .34 + .22 * dice.nextDouble(), p.z + .05, 0.0, dice.nextDouble(), keen).map { it.toFloat() }
             }
         }
+
         fun rows(from: Double, to: Double, low: Double, high: Double, gap: Double, wide: Double) {
             val count = ((to - from) / gap).toInt()
             for (row in 0..count) {
@@ -89,6 +91,7 @@ class Arena(canvas: Canvas) {
         /** A band that curves round the house. */
         fun arc(radius: Double, low: Double, high: Double, kind: Double) {
             val pieces = 72
+
             fun at(i: Int, y: Double): Vec3 {
                 val angle = radians(-62.0 + 124.0 * i / pieces)
                 return Vec3(sin(angle) * radius, y, CENTRE - cos(angle) * radius)

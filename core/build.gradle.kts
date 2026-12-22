@@ -1,6 +1,7 @@
 plugins {
     kotlin("multiplatform")
     kotlin("plugin.serialization")
+    id("org.jetbrains.kotlinx.kover")
 }
 
 kotlin {
@@ -19,7 +20,7 @@ kotlin {
     }
 }
 
-/** Measures the reader on a public set of real players. The data is not part of this repository. */
+// Measures the reader on a public set of real players. The data is not part of this repository.
 tasks.register<JavaExec>("readPeople") {
     group = "verification"
     val tests = kotlin.jvm().compilations["test"]

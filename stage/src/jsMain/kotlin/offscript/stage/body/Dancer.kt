@@ -1,12 +1,12 @@
 package offscript.stage.body
 
 import offscript.core.Mark
+import offscript.stage.body.Pose.Companion.pose
 import offscript.stage.gl.Frame
 import offscript.stage.gl.Vec3
 import offscript.stage.gl.clamp01
 import offscript.stage.gl.mix
 import offscript.stage.gl.smooth
-import offscript.stage.body.Pose.Companion.pose
 import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin

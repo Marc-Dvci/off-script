@@ -29,11 +29,15 @@ internal fun Element.svg(tag: String, vararg attributes: Pair<String, Any>): Ele
 internal fun Int.grouped(): String = toString().reversed().chunked(3).joinToString(",").reversed()
 
 internal fun ordinal(n: Int): String {
-    val end = if (n % 100 in 11..13) "th" else when (n % 10) {
-        1 -> "st"
-        2 -> "nd"
-        3 -> "rd"
-        else -> "th"
+    val end = if (n % 100 in 11..13) {
+        "th"
+    } else {
+        when (n % 10) {
+            1 -> "st"
+            2 -> "nd"
+            3 -> "rd"
+            else -> "th"
+        }
     }
     return "$n$end"
 }

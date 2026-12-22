@@ -22,7 +22,7 @@ kotlin {
     }
 }
 
-/** Writes the list of files that the service worker keeps for offline use, and stamps the worker with their version. */
+// Writes the list of files that the service worker keeps for offline use, and stamps the worker with their version.
 abstract class ListFiles : DefaultTask() {
     @get:Internal
     abstract val folder: DirectoryProperty
@@ -31,7 +31,7 @@ abstract class ListFiles : DefaultTask() {
     fun list() {
         val root = folder.get().asFile
         if (!root.exists()) return
-        val files = root.walkTopDown().filter { it.isFile && it.name !in setOf("files.json", "sw.js") && it.extension !in setOf("map") }.sortedBy { it.path }.toList()
+        val files = root.walkTopDown().filter { it.isFile && it.name !in setOf("files.json", "sw.js") }.sortedBy { it.path }.toList()
         val digest = MessageDigest.getInstance("SHA-256")
         files.forEach { digest.update(it.readBytes()) }
         val version = digest.digest().take(6).joinToString("") { "%02x".format(it) }
@@ -48,8 +48,8 @@ for (kind in listOf("Development", "")) {
     tasks.matching { it.name == "jsBrowser${kind}${if (kind.isEmpty()) "" else "Executable"}Distribution" }.configureEach { finalizedBy(list) }
 }
 
-/** The finished web files, for the booth server to carry. */
-val web: Configuration by configurations.creating { isCanBeResolved = false }
+// The finished web files, for the booth server to carry.
+val web: Configuration = configurations.create("web") { isCanBeResolved = false }
 
 artifacts {
     add(web.name, layout.buildDirectory.dir("dist/js/productionExecutable")) {

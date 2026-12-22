@@ -3,6 +3,7 @@ package offscript.stage.scene
 import kotlinx.browser.document
 import offscript.stage.gl.Canvas
 import org.w3c.dom.CENTER
+import org.w3c.dom.CanvasLineCap
 import org.w3c.dom.CanvasRenderingContext2D
 import org.w3c.dom.CanvasTextAlign
 import org.w3c.dom.CanvasTextBaseline
@@ -10,7 +11,6 @@ import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.LEFT
 import org.w3c.dom.MIDDLE
 import org.w3c.dom.RIGHT
-import org.w3c.dom.CanvasLineCap
 import org.w3c.dom.ROUND
 
 /** Words cut out of light, in the air of the stage, and the ring of LEDs round the balcony. */

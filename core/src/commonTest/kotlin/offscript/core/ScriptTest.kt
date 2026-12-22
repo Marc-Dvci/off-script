@@ -12,12 +12,14 @@ class ScriptTest {
     /** The queue could shout it to the player, so the page must not know it either. */
     @Test
     fun a_sealed_line_never_says_where() {
-        for (index in 0..200) for (act in Act.entries) {
-            val (before, after) = Script.sealed(index, act)
-            val message = Message.encode(Message.Sealed(index, act))
-            for (mark in Mark.entries) {
-                assertFalse(mark.name in (before + after).uppercase())
-                assertFalse(mark.name in message)
+        for (index in 0..200) {
+            for (act in Act.entries) {
+                val (before, after) = Script.sealed(index, act)
+                val message = Message.encode(Message.Sealed(index, act))
+                for (mark in Mark.entries) {
+                    assertFalse(mark.name in (before + after).uppercase())
+                    assertFalse(mark.name in message)
+                }
             }
         }
     }
@@ -36,9 +38,11 @@ class ScriptTest {
 
     @Test
     fun lines_fit_on_the_page() {
-        for (index in 0..40) for (act in Act.entries) {
-            val (before, after) = Script.sealed(index, act)
-            assertTrue((before + Mark.MIDDLE.name + after).length <= 23)
+        for (index in 0..40) {
+            for (act in Act.entries) {
+                val (before, after) = Script.sealed(index, act)
+                assertTrue((before + Mark.MIDDLE.name + after).length <= 23)
+            }
         }
         assertTrue(beats.mapNotNull { Script.remark(it) }.all { it.length <= 21 })
     }

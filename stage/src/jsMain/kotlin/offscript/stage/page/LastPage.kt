@@ -60,7 +60,7 @@ class LastPage(
                 }
             }
             add("div", "result") {
-                add("p", "total", sum.score.grouped())
+                add("p", "total", sum.score.grouped()) { add("span", text = "points") }
                 add("p", "verdict", Script.verdict(sum))
                 add("p", "habit", Script.describe(sum.habit))
                 add("div", "sign")
@@ -85,12 +85,18 @@ class LastPage(
                 add("div", "letter") {
                     add("button", "up", "\u2191") {
                         setAttribute("aria-label", "Letter ${i + 1}, previous")
-                        onclick = { at = i; turn(-1) }
+                        onclick = {
+                            at = i
+                            turn(-1)
+                        }
                     }
                     add("span", "sort", Initials.ALPHABET[letters[i]].toString())
                     add("button", "down", "\u2193") {
                         setAttribute("aria-label", "Letter ${i + 1}, next")
-                        onclick = { at = i; turn(1) }
+                        onclick = {
+                            at = i
+                            turn(1)
+                        }
                     }
                 }
             }
@@ -177,7 +183,12 @@ class LastPage(
         Page.castList(box.add("div", "cast"), board, day(), id, rows = 6)
         box.add("div", "ways") {
             add("button", "done", "Next player") { onclick = { leave() } }
-            add("button", "print", "Print my script") { onclick = { idle = -20.0; window.print() } }
+            add("button", "print", "Print my script") {
+                onclick = {
+                    idle = -20.0
+                    window.print()
+                }
+            }
         }
     }
 
@@ -208,7 +219,11 @@ class LastPage(
     fun type(key: String): Boolean {
         if (step == Step.CONTACT) return true
         if (key == "Enter") {
-            if (step == Step.NAME) confirmName() else if (idle > .6) leave()
+            if (step == Step.NAME) {
+                confirmName()
+            } else if (idle > .6) {
+                leave()
+            }
             return true
         }
         if (step != Step.NAME) return false

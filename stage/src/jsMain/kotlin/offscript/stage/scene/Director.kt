@@ -88,6 +88,7 @@ class Director(
     var touch = false
 
     private class Later(val at: Double, val run: () -> Unit)
+
     private val later = mutableListOf<Later>()
     private val copies = mutableListOf<Copy>()
     private val trail = mutableListOf<Pair<Snapshot, Beat>>()
@@ -303,7 +304,7 @@ class Director(
         }
         after(6.25) {
             words.target = 0.0
-            roof.target = .12
+            roof.target = .16
             sound.lightOn()
             show.raiseCurtain()
             clock = show.now.toDouble()
@@ -351,6 +352,8 @@ class Director(
     private fun clearStage() {
         copies.forEach { copy -> copy.strike?.shape?.free() }
         copies.clear()
+        look.ghosts.clear()
+        look.strikes.clear()
         dropTrail()
         searching = false
         spotWidth.jump(1.0)
@@ -360,6 +363,7 @@ class Director(
     private fun dropTrail() {
         val gone = trail.map { it.first }
         copies.removeAll { it.ghost.body in gone }
+        look.ghosts.removeAll { it.body in gone }
         gone.forEach { renderer.release(it) }
         trail.clear()
     }
@@ -426,7 +430,15 @@ class Director(
             return
         }
         val goingTo = Dancer.place(move)
-        val side = (goingTo - dancer.x).let { if (abs(it) < .1) 0 else if (it > 0) 1 else -1 }
+        val side = (goingTo - dancer.x).let {
+            if (abs(it) < .1) {
+                0
+            } else if (it > 0) {
+                1
+            } else {
+                -1
+            }
+        }
         dancer.leap(beat.from, move, beat.caught, rules.travelMs / 1000.0)
         if (live) sound.leap(goingTo / 2)
         pointAt(lightX, .085)
@@ -434,7 +446,15 @@ class Director(
         spotPower.target = 1.0
         if (live) sound.lightOn(lightX / 2)
 
-        val expected = (lightX - Dancer.place(beat.from)).let { if (abs(it) < .1) 0 else if (it > 0) 1 else -1 }
+        val expected = (lightX - Dancer.place(beat.from)).let {
+            if (abs(it) < .1) {
+                0
+            } else if (it > 0) {
+                1
+            } else {
+                -1
+            }
+        }
         val ghost = Ghost(arrivals.getValue(expected), lightX, power = 0.0)
         if (beat.caught) {
             copies += Copy(ghost, null, .42)
@@ -608,7 +628,9 @@ class Director(
             val x = Arena.LAMPS[i].x * .55 + swing * 3.4
             beam.aim = Vec3(x, 0.0, -1.0 + 2.2 * sin(time * .31 + phase * 2))
             beam.spread = .050
-            beam.power = roof.value * (.65 + .35 * sin(time * .9 + phase * 3))
+            // In act two the roof beats with the drums.
+            val beat = if (sound.tempo > 0) (1 - (time * sound.tempo / 60 + i * .5) % 1.0).pow(2) * (.10 + .30 * cheer.value) else 0.0
+            beam.power = roof.value * (.65 + .35 * sin(time * .9 + phase * 3)) + beat
         }
     }
 

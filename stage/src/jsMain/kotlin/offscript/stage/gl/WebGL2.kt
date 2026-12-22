@@ -11,21 +11,32 @@ import org.khronos.webgl.WebGLTexture
 /** The parts of WebGL 2 the stage uses beyond the WebGL 1 declarations in the standard library. */
 abstract external class WebGL2RenderingContext : WebGLRenderingContext {
     fun createVertexArray(): WebGLVertexArrayObject
+
     fun bindVertexArray(array: WebGLVertexArrayObject?)
+
     fun deleteVertexArray(array: WebGLVertexArrayObject?)
+
     fun vertexAttribDivisor(index: Int, divisor: Int)
+
     fun vertexAttribIPointer(index: Int, size: Int, type: Int, stride: Int, offset: Int)
+
     fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int)
+
     fun texStorage2D(target: Int, levels: Int, internalFormat: Int, width: Int, height: Int)
+
     fun texStorage3D(target: Int, levels: Int, internalFormat: Int, width: Int, height: Int, depth: Int)
+
     fun texSubImage3D(
         target: Int, level: Int, x: Int, y: Int, z: Int, width: Int, height: Int, depth: Int,
         format: Int, type: Int, pixels: ArrayBufferView,
     )
+
     fun renderbufferStorageMultisample(target: Int, samples: Int, internalFormat: Int, width: Int, height: Int)
+
     fun blitFramebuffer(
         sx0: Int, sy0: Int, sx1: Int, sy1: Int, dx0: Int, dy0: Int, dx1: Int, dy1: Int, mask: Int, filter: Int,
     )
+
     fun drawBuffers(buffers: Array<Int>)
 }
 
