@@ -59,8 +59,11 @@ class Reader {
         return DoubleArray(Mark.SIZE) { (raw[it] / total) * (1 - FLOOR * Mark.SIZE) + FLOOR }
     }
 
-    private fun opinions(): List<DoubleArray> =
-        CONTEXTS.mapIndexed { i, context -> opinionOf(i, context) } + echo() + habitOfMostPeople()
+    private fun opinions(): List<DoubleArray> = buildList {
+        CONTEXTS.forEachIndexed { i, context -> add(opinionOf(i, context)) }
+        add(echo())
+        add(habitOfMostPeople())
+    }
 
     private fun opinionOf(index: Int, context: Context): DoubleArray {
         val slot = context.key(moves, lights)?.let { counts[index][it] } ?: return uniform()

@@ -18,8 +18,6 @@ abstract external class WebGL2RenderingContext : WebGLRenderingContext {
 
     fun vertexAttribDivisor(index: Int, divisor: Int)
 
-    fun vertexAttribIPointer(index: Int, size: Int, type: Int, stride: Int, offset: Int)
-
     fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int)
 
     fun texStorage2D(target: Int, levels: Int, internalFormat: Int, width: Int, height: Int)
@@ -45,36 +43,24 @@ external class WebGLVertexArrayObject
 /** Constants, by their names in the specification. */
 @Suppress("ktlint:standard:property-naming")
 internal object G {
-    const val POINTS = 0
-    const val LINES = 1
     const val TRIANGLES = 4
     const val TRIANGLE_STRIP = 5
     const val DEPTH_BUFFER_BIT = 0x100
     const val COLOR_BUFFER_BIT = 0x4000
     const val ONE = 1
     const val ZERO = 0
-    const val SRC_ALPHA = 0x302
     const val ONE_MINUS_SRC_ALPHA = 0x303
     const val BLEND = 0xBE2
     const val DEPTH_TEST = 0xB71
-    const val CULL_FACE = 0xB44
-    const val POLYGON_OFFSET_FILL = 0x8037
     const val LEQUAL = 0x203
-    const val FRONT = 0x404
-    const val BACK = 0x405
-    const val BYTE = 0x1400
     const val UNSIGNED_BYTE = 0x1401
-    const val UNSIGNED_SHORT = 0x1403
     const val UNSIGNED_INT = 0x1405
     const val FLOAT = 0x1406
-    const val HALF_FLOAT = 0x140B
     const val RED = 0x1903
     const val RGBA = 0x1908
-    const val DEPTH_COMPONENT = 0x1902
     const val R8 = 0x8229
     const val RGBA8 = 0x8058
     const val RGBA16F = 0x881A
-    const val R11F_G11F_B10F = 0x8C3A
     const val DEPTH_COMPONENT24 = 0x81A6
     const val TEXTURE_2D = 0xDE1
     const val TEXTURE_3D = 0x806F

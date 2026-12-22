@@ -37,7 +37,7 @@ object Sculpt {
 
     private fun at(bone: Bone, x: Double, y: Double, z: Double) = bind[bone.ordinal].point(Vec3(x, y, z))
 
-    fun figure(): Mesh = join(jacket() + trousers() + shoes() + head() + headset() + hands())
+    fun figure(): Mesh = join(listOf(jacket(), trousers(), shoes(), head(), headset(), hands()).flatten())
 
     // ---------------------------------------------------------------- clothes
 
@@ -420,7 +420,6 @@ object Sculpt {
                 triangles += d
             }
         }
-        val up = nx
         val deep = nx * ny
         for (here in near) {
             val x = here % nx
@@ -428,9 +427,9 @@ object Sculpt {
             val z = here / nx / ny
             if (x < 1 || y < 1 || z < 1 || x >= nx - 1 || y >= ny - 1 || z >= nz - 1) continue
             val inside = field[here] < 0
-            if (inside != field[here + 1] < 0) quad(index[here - up - deep], index[here - deep], index[here], index[here - up], !inside)
-            if (inside != field[here + up] < 0) quad(index[here - 1 - deep], index[here - 1], index[here], index[here - deep], !inside)
-            if (inside != field[here + deep] < 0) quad(index[here - 1 - up], index[here - up], index[here], index[here - 1], !inside)
+            if (inside != field[here + 1] < 0) quad(index[here - nx - deep], index[here - deep], index[here], index[here - nx], !inside)
+            if (inside != field[here + nx] < 0) quad(index[here - 1 - deep], index[here - 1], index[here], index[here - deep], !inside)
+            if (inside != field[here + deep] < 0) quad(index[here - 1 - nx], index[here - nx], index[here], index[here - 1], !inside)
         }
 
         val out = FloatArray(points.size * Mesh.STRIDE)

@@ -24,7 +24,6 @@ import offscript.stage.scene.Director
 import offscript.stage.scene.Lettering
 import offscript.stage.scene.Renderer
 import offscript.stage.sound.Sound
-import org.w3c.dom.Element
 import org.w3c.dom.HTMLAnchorElement
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement

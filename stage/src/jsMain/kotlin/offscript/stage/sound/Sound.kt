@@ -73,8 +73,8 @@ class Sound {
     }
 
     private fun build() {
-        val make = js("window.AudioContext || window.webkitAudioContext") ?: return
-        val c = js("new make({latencyHint: 'interactive'})")
+        if (js("!(window.AudioContext || window.webkitAudioContext)").unsafeCast<Boolean>()) return
+        val c = js("new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'})")
         context = c
         master = c.createGain()
         master.gain.value = volume

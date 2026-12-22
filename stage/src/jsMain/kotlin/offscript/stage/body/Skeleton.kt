@@ -137,8 +137,6 @@ class Pose(val v: DoubleArray) {
         return Pose(out)
     }
 
-    fun mixed(other: Pose, t: Double) = Pose(DoubleArray(SIZE) { v[it] + (other.v[it] - v[it]) * t })
-
     fun plus(channel: Int, amount: Double) = Pose(v.copyOf().also { it[channel] += amount })
 
     companion object {

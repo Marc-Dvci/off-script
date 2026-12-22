@@ -460,8 +460,7 @@ class Director(
         if (show.phase == Phase.ACT_ONE) {
             lettering.ring("ACT ONE", "0:${seconds.toString().padStart(2, '0')}")
         } else {
-            val line = if (last == null) "ACT TWO" else last.read.name
-            lettering.ring(line, "0:${seconds.toString().padStart(2, '0')}", struck = last != null && last.offScript)
+            lettering.ring(last?.read?.name ?: "ACT TWO", "0:${seconds.toString().padStart(2, '0')}", struck = last != null && last.offScript)
         }
     }
 
@@ -494,7 +493,7 @@ class Director(
         }
         streak = if (beat.caught) 0 else streak + 1
         // Which of the three ways to do it: chosen by the run, so a replay looks the same.
-        val kind = way ?: ((show.seed ushr 3) + beat.index * 7 + beat.index / 3) and 0x7fffffff
+        val kind = way ?: (((show.seed ushr 3) + beat.index * 7 + beat.index / 3) and 0x7fffffff)
         dancer.leap(beat.from, move, beat.caught, rules.travelMs / 1000.0, kind, show = streak > 0 && streak % 5 == 0)
         if (live) sound.leap(goingTo / 2)
         pointAt(lightX, .085)

@@ -37,7 +37,6 @@ class Desk(parent: Element, private val keeper: Keeper, private val today: () ->
                 onclick = {
                     keeper.give(Order.ForgetContacts)
                     textContent = "Contacts forgotten"
-                    Unit
                 }
             }
             add("button", "danger", "Clear today's board") {
@@ -45,7 +44,6 @@ class Desk(parent: Element, private val keeper: Keeper, private val today: () ->
                     if (sure) keeper.give(Order.Clear(today()))
                     sure = !sure
                     textContent = if (sure) "Press again to clear today's board" else "Clear today's board"
-                    Unit
                 }
             }
         }
@@ -126,7 +124,7 @@ class Desk(parent: Element, private val keeper: Keeper, private val today: () ->
                 ),
             )
         }
-        for (one in listOf<HTMLElement>(event, volume, ask, sentence)) one.onchange = { save() }
+        for (one in listOf(event, volume, ask, sentence)) one.onchange = { save() }
     }
 
     private fun field(name: String, value: String): HTMLInputElement {

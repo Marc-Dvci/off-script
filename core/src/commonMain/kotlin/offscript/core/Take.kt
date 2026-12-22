@@ -57,7 +57,7 @@ data class Take(val seed: Int, val presses: List<Press>) {
                 var end = i + 1
                 while (end < text.length && text[end] !in SYMBOLS) end++
                 val gap = text.substring(i + 1, end).toIntOrNull(RADIX) ?: return null
-                if (gap < 0 || gap > LONG_ENOUGH || presses.size >= MOST_PRESSES) return null
+                if (gap !in 0..LONG_ENOUGH || presses.size >= MOST_PRESSES) return null
                 at += gap
                 presses += Press(Mark.entries[mark], at)
                 i = end

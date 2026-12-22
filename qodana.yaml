@@ -10,6 +10,11 @@ exclude:
       - docs
       - e2e
       - stage/src/jsMain/resources
+  # These ask for the newest ways to unpack values and to declare a property. The code keeps the ones every Kotlin reader knows.
+  - name: DestructuringDeclaration
+  - name: DestructingShortFormNameMismatch
+  - name: CustomComponentDestructuringMigration
+  - name: ConvertToExplicitBackingFields
   # The documents use British spelling.
   - name: GrazieInspection
   - name: GrazieStyle
