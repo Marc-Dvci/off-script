@@ -8,7 +8,7 @@ import offscript.core.Show
 import offscript.core.Summary
 import offscript.core.Take
 
-/** Honest runs for the tests, played through the real rules. */
+/** Fair runs for the tests, played through the real rules. */
 object Runs {
     fun credit(name: String, seed: Int, contact: String? = null): Credit {
         val show = Show(seed)

@@ -82,7 +82,7 @@ class ServerTest {
     }
 
     @Test
-    fun an_honest_run_goes_on_the_board_and_every_screen_hears_of_it() {
+    fun a_fair_run_goes_on_the_board_and_every_screen_hears_of_it() {
         val heard = listen()
         assertEquals(200, post("/booth/orders", Ledger.encode(Order.Sign(Runs.credit("AAA", 1)))))
         assertEquals(listOf("AAA"), Ledger.decode(get("/booth/ledger").body())!!.board.credits.map { it.name })

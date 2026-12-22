@@ -45,7 +45,7 @@ data class Press(val mark: Mark, val at: Int)
 
 /**
  * One run, from the first step to the curtain. It has no clock of its own: the caller passes the time, so a run can be
- * played in the browser, replayed on the server and simulated in a test with the same result.
+ * played in the browser, replayed on the server and tried in a test with the same result.
  */
 class Show(val seed: Int, val rules: Rules = Rules()) {
     private val reader = Reader()

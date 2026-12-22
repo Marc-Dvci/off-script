@@ -103,6 +103,25 @@ test('a contact is asked for only when staff turn it on, and needs a tick', asyn
   expect(await page.evaluate(() => localStorage.getItem('off-script.ledger'))).not.toContain('example.com')
 })
 
+test('the script prints on one page, with every line on it', async ({ page }) => {
+  await open(page)
+  await finish(page)
+  await page.keyboard.type('ZED')
+  await page.keyboard.press('Enter')
+  const lines = await page.locator('.last .line').count()
+  await page.emulateMedia({ media: 'print' })
+  const seen = await page.locator('.last .line').evaluateAll(all => all.filter(line => {
+    const box = line.getBoundingClientRect()
+    return box.width > 80 && box.height > 8
+  }).length)
+  expect(seen).toBe(lines)
+  await expect(page.locator('.last')).toHaveCSS('opacity', '1')
+  await expect(page.locator('.last .ask')).toContainText('ZED')
+  await expect(page.locator('.last .done')).toBeHidden()
+  const pdf = await page.pdf({ preferCSSPageSize: true })
+  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
+})
+
 for (const [name, path] of [['the queue\'s screen', '/?view=page'], ['the staff desk', '/?view=staff']]) {
   test(`${name} has no accessibility faults`, async ({ page }) => {
     await page.goto(path)
