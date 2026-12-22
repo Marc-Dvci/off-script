@@ -18,6 +18,7 @@ class Arena(canvas: Canvas) {
     val crowd: Swarm
     val phones: Swarm
     val dust: Swarm
+    val puff: Swarm
     private val dice = Dice(9)
 
     init {
@@ -70,6 +71,7 @@ class Arena(canvas: Canvas) {
         phones = canvas.swarm(lights.toFloatArray(), listOf(Attribute(0, 4), Attribute(1, 2)))
         val motes = FloatArray(1500 * 6) { dice.nextDouble().toFloat() }
         dust = canvas.swarm(motes, listOf(Attribute(0, 4), Attribute(1, 2)))
+        puff = canvas.swarm(FloatArray(110 * 6) { dice.nextDouble().toFloat() }, listOf(Attribute(0, 4), Attribute(1, 2)))
     }
 
     /** Collects corners with their kind and their place along and up the surface. */

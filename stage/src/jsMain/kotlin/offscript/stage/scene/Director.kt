@@ -14,6 +14,7 @@ import offscript.core.Take
 import offscript.stage.body.Choreography
 import offscript.stage.body.Coat
 import offscript.stage.body.Dancer
+import offscript.stage.body.Mane
 import offscript.stage.gl.Mat4
 import offscript.stage.gl.Vec3
 import offscript.stage.gl.approach
@@ -27,7 +28,6 @@ import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.math.tan
 
 /** A number that moves towards its target instead of jumping there. */
@@ -58,9 +58,10 @@ class Director(
     private val rules = Rules()
     private val dancer = Dancer()
     private val coat = Coat()
+    private val mane = Mane()
     private val look = Look()
     private val arrivals: Map<Int, Snapshot>
-    private val tails: offscript.stage.gl.Shape
+    private val dress: Costume
     private val dice = Dice(5)
 
     var scene = Scene.HOUSE
@@ -93,6 +94,19 @@ class Director(
     private val copies = mutableListOf<Copy>()
     private val trail = mutableListOf<Pair<Snapshot, Beat>>()
 
+    /** The last few instants of a leap, left hanging behind the performer. */
+    private val plates: List<Snapshot>
+    private val plateAge = DoubleArray(PLATES) { 9.0 }
+    private var plate = 0
+    private var plateDue = 0.0
+
+    /** Always the same way to leap, for close-ups and films. */
+    var way: Int? = null
+
+    /** Escapes in a row. */
+    private var streak = 0
+    private var puffAge = 9.0
+
     /** A pale copy, its red strike, and how long it has been there. */
     private class Copy(val ghost: Ghost, val strike: Strike?, val stays: Double) {
         var age = 0.0
@@ -120,6 +134,7 @@ class Director(
     private val eyeZ = Glide(6.2, 2.0)
     private val lookX = Glide(0.0, 5.0)
     private val lookY = Glide(2.0, 2.5)
+    private val aura = Glide(0.0, 3.0)
     private var shake = 0.0
     private var flash = 0.0
     private val tapes = DoubleArray(3)
@@ -129,19 +144,23 @@ class Director(
         fun settle(seconds: Double) = repeat((seconds * 120).toInt()) {
             dancer.update(1.0 / 120)
             coat.step(dancer.joints, 1.0 / 120)
+            mane.step(dancer.joints, 1.0 / 120)
         }
         settle(1.2)
         arrivals = listOf(-1 to Mark.RIGHT, 0 to Mark.MIDDLE, 1 to Mark.LEFT).associate { (way, from) ->
             dancer.stand(from)
             settle(1.0)
             dancer.leap(from, Mark.MIDDLE, false, .34)
-            settle(.42)
-            way to renderer.snapshot(dancer.joints, coat, dancer.x)
+            settle(.66)
+            way to renderer.snapshot(dancer.joints, coat, mane, dancer.x)
         }
         dancer.stand(Mark.MIDDLE)
         coat.reset()
+        mane.reset()
         settle(1.2)
-        tails = renderer.coatShape(coat)
+        dress = renderer.costume(coat, mane)
+        plates = List(PLATES) { renderer.snapshot(dancer.joints, coat, mane, dancer.x) }
+        lettering.printBack()
         openHouse()
     }
 
@@ -208,6 +227,7 @@ class Director(
         dancer.stand(Mark.MIDDLE)
         dancer.change(Choreography.ready, .3)
         coat.reset()
+        mane.reset()
         sound.tempo = 0.0
         sound.house(.10)
         lettering.clear()
@@ -260,22 +280,29 @@ class Director(
         look.wordTint = Vec3(1.0, .93, .82)
         lettering.ring("", "")
         after(.75) {
-            lettering.say("The light was", "pretending.")
+            lettering.say("The light was", "pretending.", y = 200.0)
             words.target = 1.0
         }
-        after(1.1) { dancer.change(Choreography.lookBack, .9) }
-        eyeZ.target = 5.4
-        lookY.target = 1.75
+        after(.9) { dancer.change(if (dancer.x > .1) Choreography.awe.mirrored() else Choreography.awe, 1.1) }
+        eyeZ.target = 6.5
+        lookY.target = 2.05
 
         val seen = trail.takeLast(26)
         val each = 1.55 / maxOf(1, seen.size)
-        val dim = 1.15 / sqrt(maxOf(1, seen.size).toDouble() / 3)
+        // In the order they happened, in two rows, as on a plate by Marey: the back row first, then the front one.
+        val row = (seen.size + 1) / 2
+        val gap = (WIDEST / maxOf(1, row - 1)).coerceAtMost(.72)
         var written = 0
         after(2.15) { words.target = 0.0 }
         seen.forEachIndexed { i, (body, beat) ->
             after(2.35 + i * each) {
-                val ghost = Ghost(body, body.x, -.02 * i, if (beat.written) Vec3(1.0, .90, .74) else Vec3(.42, .52, .70), 0.0)
-                copies += Copy(ghost, null, 99.0).also { it.ghost.power = if (beat.written) dim else dim * .38 }
+                val front = i >= row
+                val along = if (front) i - row else i
+                val length = if (front) seen.size - row else row
+                val x = (along - (length - 1) / 2.0) * gap * if (front) 1.0 else 1.18
+                val z = (if (front) -1.0 else -3.1) + .012 * along
+                val tint = if (beat.written) Vec3(1.0, .90, .74) else Vec3(.40, .52, .74)
+                copies += Copy(Ghost(body, x, z, if (front) .02 else .92, tint, if (beat.written) .74 else .30), null, 99.0)
                 if (beat.written) {
                     written++
                     sound.note(written)
@@ -284,13 +311,15 @@ class Director(
             }
         }
         after(2.35) {
-            lettering.say("It wrote ${summary.written} of", "your ${summary.moves} moves.")
+            lettering.say("It wrote ${summary.written} of", "your ${summary.moves} moves.", size = 84.0, y = 150.0)
             words.target = 1.0
             phones.target = .04
+            aura.target = 1.0
         }
         after(4.75) {
             words.target = 0.0
             for (copy in copies) copy.age = copy.stays - .5
+            aura.target = 0.0
         }
         after(5.15) {
             lettering.say("Now it goes first.")
@@ -330,6 +359,8 @@ class Director(
         phones.target = .15 + .85 * summary.offScript / maxOf(1, summary.moves)
         cheer.target = 1.0
         lettering.ring("", "")
+        lookY.target = 1.62
+        eyeZ.target = 5.8
         after(.15) { sound.finale() }
         after(.35) {
             dancer.bow()
@@ -356,6 +387,7 @@ class Director(
         look.strikes.clear()
         dropTrail()
         searching = false
+        aura.jump(0.0)
         spotWidth.jump(1.0)
         look.ringPower = 0.0
     }
@@ -439,7 +471,10 @@ class Director(
                 -1
             }
         }
-        dancer.leap(beat.from, move, beat.caught, rules.travelMs / 1000.0)
+        streak = if (beat.caught) 0 else streak + 1
+        // Which of the three ways to do it: chosen by the run, so a replay looks the same.
+        val kind = way ?: ((show.seed ushr 3) + beat.index * 7 + beat.index / 3) and 0x7fffffff
+        dancer.leap(beat.from, move, beat.caught, rules.travelMs / 1000.0, kind, show = streak > 0 && streak % 5 == 0)
         if (live) sound.leap(goingTo / 2)
         pointAt(lightX, .085)
         spotPower.jump(1.2)
@@ -477,10 +512,13 @@ class Director(
         after(rules.travelMs / 1000.0) {
             if (live) sound.land(goingTo / 2)
             shake = maxOf(shake, .35)
+            look.puffX = goingTo
+            puffAge = 0.0
+            look.puffPower = if (side == 0) .7 else 1.0
             tapes[move.ordinal] = maxOf(tapes[move.ordinal], .7)
         }
         if (live && beat.act == Act.ONE) {
-            after(.165) { if (scene == Scene.PLAY) trail += renderer.snapshot(dancer.joints, coat, dancer.x) to beat }
+            after(.165) { if (scene == Scene.PLAY) trail += renderer.snapshot(dancer.joints, coat, mane, dancer.x) to beat }
         }
         if (side != 0) look.wind = side * .3
     }
@@ -569,8 +607,14 @@ class Director(
         }
         moveLight(dt)
         moveCopies(dt)
+        dancer.light = spotX()
+        dancer.tempo = if (scene == Scene.HOUSE) 88.0 else sound.tempo
+        dancer.nerves = if (searching) clamp01((clock - show.cue.opensAt) / (show.cue.closesAt - show.cue.opensAt).toDouble()).pow(2) else 0.0
         dancer.update(dt)
         coat.step(dancer.joints, dt)
+        mane.step(dancer.joints, dt)
+        leaveTraces(dt)
+        look.feet = dancer.joints.feet
         moveCamera(dt)
         sound.heat = cheer.value
         sound.update()
@@ -606,7 +650,8 @@ class Director(
         } else {
             look.ringPower = 0.0
         }
-        for (glide in listOf(spotPower, spotWidth, phones, cheer, roof, cool, words, lens, eyeX, eyeY, eyeZ, lookX, lookY)) glide.update(dt)
+        for (glide in listOf(spotPower, spotWidth, phones, cheer, roof, cool, words, lens, eyeX, eyeY, eyeZ, lookX, lookY, aura)) glide.update(dt)
+        look.aura = aura.value
         look.spotAim = Vec3(spotX(), .95, 0.0)
         look.spotPower = spotPower.value
         look.spotSpread = .0285 * spotWidth.value
@@ -631,6 +676,26 @@ class Director(
             // In act two the roof beats with the drums.
             val beat = if (sound.tempo > 0) (1 - (time * sound.tempo / 60 + i * .5) % 1.0).pow(2) * (.10 + .30 * cheer.value) else 0.0
             beam.power = roof.value * (.65 + .35 * sin(time * .9 + phase * 3)) + beat
+        }
+    }
+
+    /** Photographs the leap every few hundredths of a second, and lets the pictures fade. */
+    private fun leaveTraces(dt: Double) {
+        puffAge += dt
+        look.puffAge = puffAge
+        plateDue -= dt
+        for (i in 0 until PLATES) plateAge[i] += dt
+        if (dancer.leaping && plateDue <= 0) {
+            plateDue = PLATE_EVERY
+            plate = (plate + 1) % PLATES
+            renderer.retake(plates[plate], dancer.joints, coat, mane, dancer.x)
+            plateAge[plate] = 0.0
+        }
+        for (i in 0 until PLATES) {
+            val fade = 1 - plateAge[i] / PLATE_LASTS
+            if (fade > 0 && plateAge[i] > .012) {
+                look.ghosts += Ghost(plates[i], plates[i].x, -.05, tint = Vec3(.40, .52, .74), power = fade * fade * .30, solid = false)
+            }
         }
     }
 
@@ -674,11 +739,15 @@ class Director(
         shake *= 1 - approach(9.0, dt)
         eyeX.target = when (scene) {
             Scene.HOUSE -> 1.1 * sin(time * .16)
-            Scene.INTERVAL -> 1.5 * smooth(sceneTime / 5) - .2
-            Scene.CURTAIN -> dancer.x * .3
+            Scene.INTERVAL -> 1.3 * smooth(sceneTime / 5) - .6
+            Scene.CURTAIN -> dancer.x * .62
             else -> dancer.x * .16
         }
-        lookX.target = if (scene == Scene.PLAY || scene == Scene.CURTAIN) dancer.x * .20 else 0.0
+        lookX.target = when (scene) {
+            Scene.PLAY -> dancer.x * .20
+            Scene.CURTAIN -> dancer.x * .74
+            else -> 0.0
+        }
         lens.target = when (scene) {
             Scene.INTERVAL -> 38.0
             Scene.CURTAIN -> 34.0
@@ -701,8 +770,18 @@ class Director(
     }
 
     fun draw(scale: Double) {
-        tails.update(coat.vertices)
+        dress.coat.update(coat.vertices)
+        dress.mane.update(mane.vertices)
         look.ribbon = 1.0
-        renderer.draw(look, dancer.joints, tails, time, scale)
+        renderer.draw(look, dancer.joints, dress, time, scale)
+    }
+
+    private companion object {
+        const val PLATES = 7
+
+        /** How wide the leaps of act one hang across the stage, in metres. */
+        const val WIDEST = 5.9
+        const val PLATE_EVERY = .034
+        const val PLATE_LASTS = .26
     }
 }

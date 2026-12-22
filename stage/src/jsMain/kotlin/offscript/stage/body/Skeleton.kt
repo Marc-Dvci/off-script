@@ -27,9 +27,9 @@ object Build {
     const val ANKLE = 0.075
     const val SPINE = 0.14
     const val CHEST = 0.21
-    const val SHOULDER_UP = 0.155
-    const val SHOULDER_OUT = 0.168
-    const val NECK = 0.232
+    const val SHOULDER_UP = 0.150
+    const val SHOULDER_OUT = 0.160
+    const val NECK = 0.240
     const val UPPER_ARM = 0.285
     const val FOREARM = 0.255
     const val HAND = 0.17
@@ -92,7 +92,15 @@ object Skeleton {
             frames[leg + 2] = facing.turned(0.0, p[foot + 3], 0.0).at(heel)
             feet += heel
         }
-        return Joints(frames.map { it!! }.toTypedArray(), feet)
+        val whole = frames.map { it!! }
+        if (p[Pose.WHEEL] == 0.0 && p[Pose.FLIP] == 0.0) return Joints(whole.toTypedArray(), feet)
+        val pivot = pelvis.point(Vec3(0.0, .10, 0.0))
+
+        fun turned(v: Vec3) = v.around(root.right, -p[Pose.FLIP]).around(root.back, -p[Pose.WHEEL])
+        return Joints(
+            whole.map { Frame(pivot + turned(it.origin - pivot), turned(it.right), turned(it.up), turned(it.back)) }.toTypedArray(),
+            feet.map { pivot + turned(it - pivot) },
+        )
     }
 
     /** Where the elbow or knee goes so that a limb of two bones reaches [c] from [a], bending towards [pole]. */
@@ -107,7 +115,7 @@ object Skeleton {
 }
 
 /**
- * One position of the body: 40 numbers, so that poses can be mixed.
+ * One position of the body as a row of numbers, so that poses can be mixed.
  *
  * Feet are given from the middle of the mark, hands from the shoulder, both with x pointing away from the body.
  */
@@ -117,7 +125,7 @@ class Pose(val v: DoubleArray) {
     /** The same pose seen in a mirror, for moves to the other side. */
     fun mirrored(): Pose {
         val out = v.copyOf()
-        for (i in listOf(TURN, PELVIS_X, PELVIS_YAW, PELVIS_ROLL, CHEST_YAW, CHEST_ROLL, HEAD_YAW, HEAD_ROLL)) out[i] = -v[i]
+        for (i in listOf(TURN, PELVIS_X, PELVIS_YAW, PELVIS_ROLL, CHEST_YAW, CHEST_ROLL, HEAD_YAW, HEAD_ROLL, WHEEL)) out[i] = -v[i]
         for (i in 0 until HAND_SIZE) {
             out[HAND_L + i] = v[HAND_R + i]
             out[HAND_R + i] = v[HAND_L + i]
@@ -153,7 +161,14 @@ class Pose(val v: DoubleArray) {
         const val FOOT_L = 21
         const val FOOT_R = 26
         const val FOOT_SIZE = 5
-        const val SIZE = 31
+
+        /** The whole figure turned round its hips: like a cartwheel to stage right, and head over heels forwards. */
+        const val WHEEL = 31
+        const val FLIP = 32
+        const val SIZE = 33
+
+        /** The channels that may turn all the way round. */
+        val ROUND = intArrayOf(TURN, WHEEL, FLIP)
 
         fun sculpted() = pose {
             hands(x = .36, y = -.39, z = 0.0)
@@ -169,6 +184,14 @@ class Pose(val v: DoubleArray) {
 
         fun turn(degrees: Double) {
             v[TURN] = radians(degrees)
+        }
+
+        fun wheel(degrees: Double) {
+            v[WHEEL] = radians(degrees)
+        }
+
+        fun flip(degrees: Double) {
+            v[FLIP] = radians(degrees)
         }
 
         fun pelvis(x: Double = 0.0, y: Double = 0.0, z: Double = 0.0, yaw: Double = 0.0, pitch: Double = 0.0, roll: Double = 0.0) {

@@ -8,12 +8,16 @@ uniform mat4 uBones[16];
 uniform vec3 uOffset;
 out vec3 vWorld;
 out vec3 vNormal;
-flat out float vCloth;
+out vec3 vRest;
+out vec3 vRestNormal;
+flat out int vCloth;
 void main() {
   mat4 m = uBones[int(aSkin.x + .5)] * aSkin.z + uBones[int(aSkin.y + .5)] * (1. - aSkin.z);
   vec4 world = m * vec4(aPosition, 1.);
   vWorld = world.xyz + uOffset;
   vNormal = mat3(m) * aNormal;
-  vCloth = aSkin.w;
+  vRest = aPosition;
+  vRestNormal = aNormal;
+  vCloth = int(aSkin.w + .5);
   gl_Position = uView * vec4(vWorld, 1.);
 }

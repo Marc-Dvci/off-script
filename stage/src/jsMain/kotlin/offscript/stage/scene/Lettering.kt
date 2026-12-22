@@ -92,6 +92,17 @@ class Lettering(private val canvas: Canvas, private val renderer: Renderer) {
 
     fun clear() = onAir { }
 
+    /** The word on the performer's back. */
+    fun printBack() {
+        val cloth = sheet(512, 128)
+        cloth.textAlign = CanvasTextAlign.CENTER
+        cloth.textBaseline = CanvasTextBaseline.MIDDLE
+        cloth.fillStyle = "#000"
+        cloth.font = "700 138px $FACE"
+        cloth.fillText("PLAYER", 256.0, 72.0)
+        canvas.copy(cloth.canvas, renderer.back)
+    }
+
     private fun CanvasRenderingContext2D.red(strokes: List<List<Pair<Double, Double>>>, thick: Double, drawn: Double) {
         strokeStyle = RED
         lineCap = CanvasLineCap.ROUND

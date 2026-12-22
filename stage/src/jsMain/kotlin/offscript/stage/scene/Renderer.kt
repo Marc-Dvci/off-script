@@ -1,8 +1,10 @@
 package offscript.stage.scene
 
 import offscript.core.Dice
+import offscript.stage.body.Build
 import offscript.stage.body.Coat
 import offscript.stage.body.Joints
+import offscript.stage.body.Mane
 import offscript.stage.body.Sculpt
 import offscript.stage.body.Skeleton
 import offscript.stage.gl.Attribute
@@ -26,6 +28,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
     private val gl = canvas.gl
     private val figure = program("figure.vert", "figure.frag")
     private val coat = program("coat.vert", "coat.frag")
+    private val mane = program("coat.vert", "mane.frag")
     private val figureDepth = program("figure.vert", "depth.frag")
     private val coatDepth = program("coat.vert", "depth.frag")
     private val figureGhost = program("figure.vert", "ghost.frag")
@@ -50,6 +53,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
     private val bodyShadow = canvas.shadow(1024)
     val ribbon = canvas.lettering()
     val words = canvas.lettering()
+    val back = canvas.lettering()
 
     private var size: Sizes? = null
     private var frame = 0
@@ -73,21 +77,35 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
             val text = shaders.getValue(file)
             if (text.startsWith("#version")) return text
             val define = if (file.endsWith(".frag")) "#version 300 es\n#define FRAGMENT\n" else "#version 300 es\n"
-            return shaders.getValue("common.glsl").replace("#version 300 es\n", define) + text
+            val performer = if (file in PERFORMER) shaders.getValue("performer.glsl") else ""
+            return shaders.getValue("common.glsl").replace("#version 300 es\n", define) + performer + text
         }
         return canvas.program("$vertex + $fragment", source(vertex), source(fragment))
     }
 
-    fun coatShape(coat: Coat): Shape = canvas.shape(coat.vertices, coat.indices, COAT, moving = true)
+    /** Room on the graphics card for a costume that changes with every picture. */
+    fun costume(coat: Coat, mane: Mane) = Costume(
+        canvas.shape(coat.vertices, coat.indices, COAT, moving = true), canvas.shape(mane.vertices, mane.indices, COAT, moving = true),
+    )
 
     fun strikeShape(corners: FloatArray, order: IntArray): Shape = canvas.shape(corners, order, WORLD, moving = true)
 
-    fun snapshot(joints: Joints, coat: Coat, x: Double) =
-        Snapshot(Skeleton.matrices(joints), canvas.shape(coat.vertices.copyOf(), coat.indices, COAT), x)
+    fun snapshot(joints: Joints, coat: Coat, mane: Mane, x: Double) = Snapshot(Skeleton.matrices(joints), costume(coat, mane), x)
 
-    fun release(snapshot: Snapshot) = snapshot.coat.free()
+    /** Takes the picture again on the same plate. */
+    fun retake(old: Snapshot, joints: Joints, coat: Coat, mane: Mane, x: Double) {
+        old.bones = Skeleton.matrices(joints)
+        old.costume.coat.update(coat.vertices)
+        old.costume.mane.update(mane.vertices)
+        old.x = x
+    }
 
-    fun draw(look: Look, joints: Joints, tails: Shape, time: Double, scale: Double) {
+    fun release(snapshot: Snapshot) {
+        snapshot.costume.coat.free()
+        snapshot.costume.mane.free()
+    }
+
+    fun draw(look: Look, joints: Joints, dress: Costume, time: Double, scale: Double) {
         val width = (canvas.element.width * scale).roundToInt().coerceAtLeast(64)
         val height = (canvas.element.height * scale).roundToInt().coerceAtLeast(64)
         val s = size?.takeIf { it.width == width && it.height == height } ?: Sizes(width, height, canvas).also { fresh ->
@@ -100,11 +118,11 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         frame++
         val scene = Scene(look, joints, time, width.toDouble() / height)
 
-        shadows(scene, tails)
-        reflection(scene, tails, s)
+        shadows(scene, dress)
+        reflection(scene, dress, s)
 
         canvas.drawTo(s.sharp)
-        everything(scene, tails, scene.view, height, mirrored = false, s = s)
+        everything(scene, dress, scene.view, height, mirrored = false, s = s)
         canvas.resolve(s.sharp, s.scene)
 
         gl.disable(G.DEPTH_TEST)
@@ -117,6 +135,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         air.texture("uScene", 0, s.scene.colour)
         air.texture("uDepth", 1, s.scene.depth!!)
         air.texture("uHaze", 2, s.haze.colour)
+        air.set("uBlur", 2.3 / 1080 / scene.aspect, 2.3 / 1080)
         air.set("uHazeSize", s.haze.width.toDouble(), s.haze.height.toDouble())
         canvas.fill()
         strikes(scene)
@@ -141,7 +160,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
     }
 
     /** What stays the same through all the steps of one picture. */
-    private class Scene(val look: Look, joints: Joints, val time: Double, aspect: Double) {
+    private class Scene(val look: Look, joints: Joints, val time: Double, val aspect: Double) {
         val bones = Skeleton.matrices(joints)
         private val up = Vec3(sin(look.roll), 1.0, 0.0)
         private val lens = Mat4.perspective(radians(look.lens), aspect, NEAR, FAR)
@@ -184,11 +203,16 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         vectors("uBeamDir", scene.beamDir)
         set("uBeamColour", BEAM_COLOUR)
         set("uCool", scene.cool)
+        set("uAura", scene.look.aura)
+        set("uKick", look(scene).x, .35, .55, scene.look.spotPower)
         texture("uShadow", 6, fullShadow.colour)
         texture("uBody", 7, bodyShadow.colour)
     }
 
-    private fun shadows(scene: Scene, tails: Shape) {
+    /** Where the light meets the floor. */
+    private fun look(scene: Scene) = scene.look.spotAim
+
+    private fun shadows(scene: Scene, dress: Costume) {
         gl.enable(G.DEPTH_TEST)
         gl.disable(G.BLEND)
         gl.depthMask(true)
@@ -205,14 +229,15 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
                 coatDepth.use()
                 coatDepth.matrix("uView", scene.spotView)
                 coatDepth["uOffset"] = Vec3.ZERO
-                tails.draw()
+                dress.coat.draw()
+                dress.mane.draw()
             }
         }
     }
 
-    private fun reflection(scene: Scene, tails: Shape, s: Sizes) {
+    private fun reflection(scene: Scene, dress: Costume, s: Sizes) {
         canvas.drawTo(s.mirror)
-        everything(scene, tails, scene.mirrored, s.mirror.height, mirrored = true, s = s)
+        everything(scene, dress, scene.mirrored, s.mirror.height, mirrored = true, s = s)
         gl.disable(G.DEPTH_TEST)
         gl.disable(G.BLEND)
         blur.use()
@@ -239,7 +264,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         operator fun component4() = y
     }
 
-    private fun everything(scene: Scene, tails: Shape, view: FloatArray, height: Int, mirrored: Boolean, s: Sizes) {
+    private fun everything(scene: Scene, dress: Costume, view: FloatArray, height: Int, mirrored: Boolean, s: Sizes) {
         val look = scene.look
         gl.enable(G.DEPTH_TEST)
         gl.depthFunc(G.LEQUAL)
@@ -265,11 +290,14 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
             figure.matrix("uView", view)
             figure.matrix("uBones", scene.bones)
             figure["uOffset"] = Vec3.ZERO
+            figure.texture("uBack", 0, back)
             body.draw()
-            coat.lit(scene)
-            coat.matrix("uView", view)
-            coat["uOffset"] = Vec3.ZERO
-            tails.draw()
+            for ((cloth, shape) in listOf(coat to dress.coat, mane to dress.mane)) {
+                cloth.lit(scene)
+                cloth.matrix("uView", view)
+                cloth["uOffset"] = Vec3.ZERO
+                shape.draw()
+            }
         }
         if (!mirrored) {
             floor.lit(scene)
@@ -278,6 +306,9 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
             floor.texture("uMirror", 0, s.mirror.colour)
             floor.texture("uMirrorHaze", 1, s.mirrorHaze.colour)
             floor["uTape"] = Vec3(look.tape[0], look.tape[1], look.tape[2])
+            val (left, right) = look.feet
+            floor.set("uFeet", left.x, left.z, right.x, right.z)
+            floor.set("uLift", (left.y - Build.ANKLE).coerceAtLeast(0.0), (right.y - Build.ANKLE).coerceAtLeast(0.0))
             floor.set("uRing", look.ringX, look.ringRadius, look.ringPower, 0.0)
             arena.floor.draw()
         }
@@ -297,7 +328,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
 
         for (ghost in look.ghosts) {
             if (ghost.power < .004) continue
-            val at = Vec3(ghost.x - ghost.body.x, 0.0, ghost.z)
+            val at = Vec3(ghost.x - ghost.body.x, ghost.y, ghost.z)
             for (program in listOf(figureGhost, coatGhost)) {
                 program.lit(scene)
                 program.matrix("uView", view)
@@ -306,14 +337,15 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
                 program["uGone"] = ghost.gone
             }
             // First only the depth, so that a copy hides its own far side, then the chalk.
-            for (chalk in listOf(false, true)) {
+            for (chalk in if (ghost.solid) listOf(false, true) else listOf(true)) {
                 gl.colorMask(chalk, chalk, chalk, chalk)
                 gl.depthMask(!chalk)
                 figureGhost.use()
                 figureGhost.matrix("uBones", ghost.body.bones)
                 body.draw()
                 coatGhost.use()
-                ghost.body.coat.draw()
+                ghost.body.costume.coat.draw()
+                ghost.body.costume.mane.draw()
             }
         }
         if (!mirrored) {
@@ -321,6 +353,12 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
             light["uKind"] = 1
             light["uTint"] = Vec3(1.0, .94, .86)
             arena.dust.draw()
+            if (look.puffAge < 1) {
+                light["uKind"] = 2
+                light["uTint"] = Vec3(.80, .88, 1.0)
+                light.set("uPuff", look.puffX, .05, look.puffAge, look.puffPower)
+                arena.puff.draw()
+            }
         }
         gl.depthMask(true)
         gl.disable(G.BLEND)
@@ -393,6 +431,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
 
     private companion object {
         const val BEAMS = 6
+        val PERFORMER = setOf("figure.frag", "coat.frag", "mane.frag")
         const val NOISE = 48
         const val STEPS = 26
         const val MIRROR_STEPS = 10

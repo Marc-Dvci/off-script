@@ -4,6 +4,8 @@ uniform sampler2D uMirror;
 uniform sampler2D uMirrorHaze;
 uniform vec2 uScreen;
 uniform vec3 uTape;       // glow of the three crosses
+uniform vec4 uFeet;       // the two feet on the floor: x, z, x, z
+uniform vec2 uLift;       // how high each one is
 uniform vec4 uRing;       // x, radius, strength, how much of the circle is left
 out vec4 outColour;
 
@@ -52,7 +54,10 @@ void main() {
     float s = pow(max(dot(vec3(0., 1., 0.), normalize(r + v)), 0.), 90.);
     colour += uBeamColour * uBeamDir[i].w * c * (albedo * r.y * 5. + s * .5);
   }
-  colour += uCool * albedo * .55;
+  vec2 middle = (uFeet.xy + uFeet.zw) * .5;
+  colour += uCool * albedo * (.55 + 2.6 * exp(-dot(p.xz - middle, p.xz - middle) * 1.5));
+  float under = exp(-dot(p.xz - uFeet.xy, p.xz - uFeet.xy) * 90.) * exp(-uLift.x * 9.) + exp(-dot(p.xz - uFeet.zw, p.xz - uFeet.zw) * 90.) * exp(-uLift.y * 9.);
+  colour *= 1. - .80 * min(under, 1.);
   colour += vec3(.62, .80, .74) * glow;
 
   // The iris: a thin ring of light that closes round the player's feet as the time to move runs out.
@@ -65,7 +70,7 @@ void main() {
   float bump = (scuff - .5) * .010;
   float fresnel = .055 + .60 * pow(1. - v.y, 5.);
   vec3 mirrored = texture(uMirror, uv + vec2(bump * .6, bump)).rgb + texture(uMirrorHaze, uv + vec2(bump * .6, bump)).rgb;
-  colour += mirrored * fresnel * (1. - .8 * tape) * (.75 + .5 * scuff);
+  colour += mirrored * fresnel * (1. - .8 * tape) * (.75 + .5 * scuff) * (1. - .55 * min(under, 1.));
 
   float edge = smoothstep(-3.6, -2.4, p.z);
   colour *= mix(.55, 1., edge);

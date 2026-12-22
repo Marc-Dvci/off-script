@@ -12,10 +12,12 @@ import offscript.stage.page.add
 import org.w3c.dom.url.URLSearchParams
 import kotlin.js.Promise
 
+/** Every shader, by the name of its file. */
 private val SHADERS = listOf(
-    "common.glsl", "figure.vert", "figure.frag", "coat.vert", "coat.frag", "depth.frag", "ghost.frag", "world.vert", "floor.frag",
-    "arena.frag", "strike.frag", "crowd.vert", "crowd.frag", "light.vert", "light.frag", "screen.vert", "haze.frag", "air.frag",
-    "blur.frag", "down.frag", "up.frag", "shafts.frag", "final.frag",
+    "air.frag", "arena.frag", "blur.frag", "coat.frag", "coat.vert", "common.glsl", "crowd.frag", "crowd.vert",
+    "depth.frag", "down.frag", "figure.frag", "figure.vert", "final.frag", "floor.frag", "ghost.frag", "haze.frag",
+    "light.frag", "light.vert", "mane.frag", "performer.glsl", "screen.vert", "shafts.frag", "strike.frag", "up.frag",
+    "world.vert",
 )
 
 fun main() {

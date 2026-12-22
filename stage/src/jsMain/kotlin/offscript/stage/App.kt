@@ -320,6 +320,7 @@ class App(
         hand.closeUp = { x: Double, y: Double, z: Double, tx: Double, ty: Double, tz: Double, lens: Double ->
             director.closeUp = Triple(Vec3(x, y, z), Vec3(tx, ty, tz), lens)
         }
+        hand.way = { way: Int -> director.way = way }
         hand.scene = { if (last.open) "LAST_PAGE" else director.scene.name }
         hand.scale = { scale }
         hand.waiting = { director.waiting }

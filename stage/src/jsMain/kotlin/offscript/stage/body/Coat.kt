@@ -21,8 +21,14 @@ class Coat {
     private val links = mutableListOf<Link>()
     private var settled = false
 
+    /** Which way each point faces, for the air it pushes against. */
+    private val facing = DoubleArray(count * 3)
+
+    /** The cloth is drawn twice as fine as it is worked out, on a smooth curve through the points. */
+    private val fine = DoubleArray(PANELS * FINE_ROWS * FINE_COLUMNS * 3)
+
     /** Position and normal of every point, for the graphics card. */
-    val vertices = FloatArray(count * STRIDE)
+    val vertices = FloatArray(PANELS * FINE_ROWS * FINE_COLUMNS * STRIDE)
     val indices: IntArray = triangles()
 
     private class Link(val a: Int, val b: Int, val length: Double, val give: Double)
@@ -61,8 +67,8 @@ class Coat {
         val angle = side * (VENT + (WRAP - VENT) * across)
         // Cut away towards the front, like a tailcoat.
         val long = LENGTH * (1 - .42 * across * across)
-        val flare = .82 + .30 * sin(PI * minOf(1.0, down * 4.2) * .5) + .55 * down + .16 * down * sin(across * PI * 4)
-        return Vec3(sin(angle) * .158 * flare, .105 - long * down, .004 + cos(angle) * .118 * flare)
+        val flare = .86 + .26 * sin(PI * minOf(1.0, down * 4.2) * .5) + .55 * down + .16 * down * sin(across * PI * 4)
+        return Vec3(sin(angle) * .150 * flare, .092 - long * down, .004 + cos(angle) * .112 * flare)
     }
 
     /** Puts the cloth back to hanging straight, for a new player. */
@@ -76,6 +82,7 @@ class Coat {
             for (i in 0 until count) store(now, i, pelvis.point(rest[i])).also { store(last, i, load(now, i)) }
             settled = true
         }
+        face()
         val steps = (seconds / STEP).toInt().coerceIn(1, 12)
         val dt = seconds / steps
         repeat(steps) { move(joints, pelvis, dt) }
@@ -103,9 +110,17 @@ class Coat {
             val x = now[o]
             val y = now[o + 1]
             val z = now[o + 2]
-            now[o] = x + (x - last[o]) * keep + (hx - x) * pull
-            now[o + 1] = y + (y - last[o + 1]) * keep + (hy - y) * pull - GRAVITY * dt * dt
-            now[o + 2] = z + (z - last[o + 2]) * keep + (hz - z) * pull
+            var vx = (x - last[o]) * keep
+            var vy = (y - last[o + 1]) * keep
+            var vz = (z - last[o + 2]) * keep
+            // Cloth that moves flat against the air is slowed; cloth that slices through it is not. This makes it billow.
+            val against = (vx * facing[o] + vy * facing[o + 1] + vz * facing[o + 2]) * AIR * dt
+            vx -= facing[o] * against
+            vy -= facing[o + 1] * against
+            vz -= facing[o + 2] * against
+            now[o] = x + vx + (hx - x) * pull
+            now[o + 1] = y + vy + (hy - y) * pull - GRAVITY * dt * dt
+            now[o + 2] = z + vz + (hz - z) * pull
             last[o] = x
             last[o + 1] = y
             last[o + 2] = z
@@ -115,7 +130,7 @@ class Coat {
         }
         for (bone in LEGS) {
             val thigh = bone == Bone.THIGH_L || bone == Bone.THIGH_R
-            outside(joints.frames[bone.ordinal], if (thigh) Build.THIGH else Build.SHIN, if (thigh) .092 else .066, pelvis.back)
+            outside(joints.frames[bone.ordinal], if (thigh) Build.THIGH else Build.SHIN, if (thigh) .097 else .066, pelvis.back)
         }
         outsideHips(pelvis)
     }
@@ -150,7 +165,7 @@ class Coat {
             val x = now[o] - a.x
             val y = now[o + 1] - a.y
             val z = now[o + 2] - a.z
-            val along = minOf(length, maxOf(0.0, x * u.x + y * u.y + z * u.z))
+            val along = minOf(length, maxOf(-.05, x * u.x + y * u.y + z * u.z))
             val gx = x - u.x * along
             val gy = y - u.y * along
             val gz = z - u.z * along
@@ -190,24 +205,69 @@ class Coat {
         }
     }
 
-    private fun shade() {
+    private fun face() {
         for (panel in 0 until PANELS) {
             for (row in 0 until ROWS) {
                 for (column in 0 until COLUMNS) {
-                    val i = id(panel, row, column)
                     val across = load(now, id(panel, row, minOf(column + 1, COLUMNS - 1))) - load(now, id(panel, row, maxOf(column - 1, 0)))
                     val down = load(now, id(panel, minOf(row + 1, ROWS - 1), column)) - load(now, id(panel, maxOf(row - 1, 0), column))
+                    store(facing, id(panel, row, column), (across cross down).normalized())
+                }
+            }
+        }
+    }
+
+    /** A smooth curve through four values, half way between the middle two. */
+    private fun between(a: Double, b: Double, c: Double, d: Double) = (b + c) * .5625 - (a + d) * .0625
+
+    private fun fineId(panel: Int, row: Int, column: Int) = (panel * FINE_ROWS + row) * FINE_COLUMNS + column
+
+    private fun shade() {
+        for (panel in 0 until PANELS) {
+            for (row in 0 until ROWS) {
+                for (column in 0 until FINE_COLUMNS) {
+                    val c = column / 2
+                    val to = fineId(panel, row * 2, column) * 3
+                    for (k in 0..2) {
+                        fine[to + k] = if (column % 2 == 0) {
+                            now[id(panel, row, c) * 3 + k]
+                        } else {
+                            between(
+                                now[id(panel, row, maxOf(c - 1, 0)) * 3 + k], now[id(panel, row, c) * 3 + k],
+                                now[id(panel, row, c + 1) * 3 + k], now[id(panel, row, minOf(c + 2, COLUMNS - 1)) * 3 + k],
+                            )
+                        }
+                    }
+                }
+            }
+            for (row in 1 until FINE_ROWS step 2) {
+                for (column in 0 until FINE_COLUMNS) {
+                    val to = fineId(panel, row, column) * 3
+                    for (k in 0..2) {
+                        fine[to + k] = between(
+                            fine[fineId(panel, maxOf(row - 3, 0), column) * 3 + k], fine[fineId(panel, row - 1, column) * 3 + k],
+                            fine[fineId(panel, row + 1, column) * 3 + k], fine[fineId(panel, minOf(row + 3, FINE_ROWS - 1), column) * 3 + k],
+                        )
+                    }
+                }
+            }
+        }
+        for (panel in 0 until PANELS) {
+            for (row in 0 until FINE_ROWS) {
+                for (column in 0 until FINE_COLUMNS) {
+                    val i = fineId(panel, row, column)
+                    val across = load(fine, fineId(panel, row, minOf(column + 1, FINE_COLUMNS - 1))) - load(fine, fineId(panel, row, maxOf(column - 1, 0)))
+                    val down = load(fine, fineId(panel, minOf(row + 1, FINE_ROWS - 1), column)) - load(fine, fineId(panel, maxOf(row - 1, 0), column))
                     val normal = (across cross down).normalized() * if (panel == 0) 1.0 else -1.0
-                    val p = load(now, i)
                     val o = i * STRIDE
-                    vertices[o] = p.x.toFloat()
-                    vertices[o + 1] = p.y.toFloat()
-                    vertices[o + 2] = p.z.toFloat()
+                    vertices[o] = fine[i * 3].toFloat()
+                    vertices[o + 1] = fine[i * 3 + 1].toFloat()
+                    vertices[o + 2] = fine[i * 3 + 2].toFloat()
                     vertices[o + 3] = normal.x.toFloat()
                     vertices[o + 4] = normal.y.toFloat()
                     vertices[o + 5] = normal.z.toFloat()
-                    vertices[o + 6] = (row / (ROWS - 1f))
-                    vertices[o + 7] = (column / (COLUMNS - 1f))
+                    vertices[o + 6] = (row / (FINE_ROWS - 1f))
+                    vertices[o + 7] = (column / (FINE_COLUMNS - 1f))
                 }
             }
         }
@@ -216,12 +276,12 @@ class Coat {
     private fun triangles(): IntArray {
         val out = mutableListOf<Int>()
         for (panel in 0 until PANELS) {
-            for (row in 0 until ROWS - 1) {
-                for (column in 0 until COLUMNS - 1) {
-                    val a = id(panel, row, column)
-                    val b = id(panel, row, column + 1)
-                    val c = id(panel, row + 1, column)
-                    val d = id(panel, row + 1, column + 1)
+            for (row in 0 until FINE_ROWS - 1) {
+                for (column in 0 until FINE_COLUMNS - 1) {
+                    val a = fineId(panel, row, column)
+                    val b = fineId(panel, row, column + 1)
+                    val c = fineId(panel, row + 1, column)
+                    val d = fineId(panel, row + 1, column + 1)
                     out += listOf(a, c, b, b, c, d)
                 }
             }
@@ -242,13 +302,18 @@ class Coat {
         private const val PANELS = 2
         private const val COLUMNS = 13
         private const val ROWS = 17
+        private const val FINE_COLUMNS = COLUMNS * 2 - 1
+        private const val FINE_ROWS = ROWS * 2 - 1
         private const val PINNED = 3
         private const val LENGTH = .84
         private const val VENT = .05
-        private const val WRAP = 2.35
+        private const val WRAP = 1.92
         private const val STEP = 1.0 / 240
         private const val PASSES = 5
-        private const val DRAG = 3.4
+        private const val DRAG = 1.9
+
+        /** Air resistance. */
+        private const val AIR = 13.0
 
         /** How firmly the wool goes back to its cut. */
         private const val STIFF = 44.0

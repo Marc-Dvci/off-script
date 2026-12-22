@@ -23,6 +23,10 @@ data class Vec3(val x: Double, val y: Double, val z: Double) {
 
     val length get() = sqrt(this dot this)
 
+    /** Turned by [angle] round an [axis] of length one. */
+    fun around(axis: Vec3, angle: Double) =
+        this * cos(angle) + (axis cross this) * sin(angle) + axis * ((axis dot this) * (1 - cos(angle)))
+
     fun normalized(): Vec3 = length.let { if (it < 1e-9) Vec3(0.0, 1.0, 0.0) else this * (1 / it) }
 
     companion object {

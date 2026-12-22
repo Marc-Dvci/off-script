@@ -7,26 +7,25 @@ out vec4 outColour;
 void main() {
   vec3 v = normalize(uEye - vWorld);
   vec3 n = normalize(vNormal);
-  if (dot(n, v) < 0.) n = -n;
+  bool inside = dot(n, v) < 0.;
+  if (inside) n = -n;
+  float hem = max(smoothstep(.958, .972, vWeave.x), max(1. - smoothstep(.022, .036, vWeave.y), smoothstep(.966, .980, vWeave.y)));
+  float stitch = smoothstep(.0045, .0015, abs(vWeave.x - .948)) * step(.5, fract(vWeave.y * 46.));
+  n = bump(n, vWorld, ridge(vec2(vWeave.y * 15., vWeave.x * 5.)) * .0042 + hem * .0022);
+  Matter m = Matter(vec3(.30, .288, .268) * (1. - .16 * hem) * (1. - .5 * stitch), .05, .55, .10);
+  if (inside) { m.albedo *= vec3(.92, .88, .84); m.shine = .22; }
+
   vec3 l = normalize(uSpotFrom - vWorld);
-  float hem = smoothstep(.965, .985, vWeave.x) + (1. - smoothstep(.012, .03, vWeave.y));
-  vec3 albedo = vec3(.40, .39, .37) * (1. - .25 * min(hem, 1.));
-  float lit = spotAt(vWorld) * softShadow(uBody, vWorld + l * .02, .00012, .0022);
-  float front = max(dot(n, l), 0.);
-  float back = max(dot(-n, l), 0.);
-  float weave = .90 + .10 * sin(vWeave.y * 420.) * sin(vWeave.x * 520.);
-  float rim = pow(1. - clamp(dot(n, v), 0., 1.), 3.);
+  float shade = softShadow(uBody, vWorld + l * .02, .00012, .0022);
+  vec3 colour = lightOn(m, n, vWorld, shade);
+
   // Seen from behind, the spot shines through the cloth, and the legs draw their shadow on it.
-  vec3 through = vec3(1., .80, .58) * pow(back, .8) * .26 * weave * (1. - .45 * min(hem, 1.));
-  vec3 colour = uSpotColour * lit * (albedo * front + through + rim * .30);
-  colour += uSpotColour * spotAt(vec3(vWorld.x, 1., 0.)) * albedo * vec3(1., .84, .66) * .008;
-  float left = max(dot(n, normalize(vec3(-1., .35, .15))), 0.);
-  float right = max(dot(n, normalize(vec3(1., .35, .15))), 0.);
-  colour += uCool * albedo * (left * left * 2.3 + right * right * 1.7 + max(n.y, 0.) * .8 + .18);
-  colour += uCool * rim * (left + right) * .9;
-  for (int i = 0; i < BEAMS; i++) {
-    vec3 r = normalize(uBeamFrom[i].xyz - vWorld);
-    colour += uBeamColour * uBeamDir[i].w * 6. * (abs(dot(n, r)) * albedo * .6 + rim * .3) * cone(vWorld, uBeamFrom[i].xyz, uBeamDir[i].xyz, uBeamFrom[i].w, .5);
-  }
+  float weave = .93 + .07 * sin(vWeave.y * 760.) * sin(vWeave.x * 900.);
+  float back = max(dot(-n, l), 0.);
+  vec3 through = vec3(1., .80, .58) * pow(back, .8) * .27 * weave * (1. - .50 * hem) * (.80 + .40 * ridge(vec2(vWeave.y * 15., vWeave.x * 5.)));
+  colour += uSpotColour * spotAt(vWorld) * shade * through;
+  // The same from a light that has landed beside the performer.
+  vec3 k = normalize(uKick.xyz - vWorld);
+  colour += uSpotColour * uKick.w * through * max(dot(-n, k), 0.) * .10 / (1. + dot(uKick.xyz - vWorld, uKick.xyz - vWorld));
   outColour = vec4(throughHaze(colour, vWorld, .4), 1.);
 }

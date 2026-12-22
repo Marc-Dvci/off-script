@@ -6,6 +6,7 @@ uniform sampler2D uScene;
 uniform sampler2D uDepth;
 uniform sampler2D uHaze;
 uniform vec2 uHazeSize;
+uniform vec2 uBlur;
 out vec4 outColour;
 
 float distanceAt(vec2 uv) {
@@ -29,5 +30,18 @@ void main() {
   }
   vec3 haze = sum / weight;
   vec3 scene = texture(uScene, vUv).rgb;
+  // The house is a little out of focus. Only far points are mixed, so nothing near spreads into it.
+  float soft = smoothstep(9., 17., here);
+  if (soft > 0.) {
+    float weight2 = 1.;
+    for (int i = 0; i < 10; i++) {
+      float a = float(i) * 2.39996;
+      vec2 at = vUv + vec2(cos(a), sin(a)) * sqrt((float(i) + .6) / 10.) * uBlur * soft;
+      float w = smoothstep(8., 10., distanceAt(at));
+      scene += min(texture(uScene, at).rgb, vec3(24.)) * w;
+      weight2 += w;
+    }
+    scene /= weight2;
+  }
   outColour = vec4(scene * exp(-haze * .22) + haze, 1.);
 }
