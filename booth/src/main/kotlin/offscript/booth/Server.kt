@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import offscript.core.Ledger
 import offscript.core.Message
+import offscript.core.Order
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -68,10 +69,21 @@ class Server(private val journal: Journal, port: Int, private val lan: Boolean =
     private fun order(exchange: HttpExchange) {
         if (!exchange.fromHere()) return reply(exchange, 403, "Only on the booth's own computer")
         val order = body(exchange)?.let { Ledger.decodeOrder(it) } ?: return reply(exchange, 400, "Not an order")
-        val before = journal.ledger
-        val after = journal.give(order)
-        if (order is offscript.core.Order.Sign && after == before) return reply(exchange, 422, "This run does not check out")
-        send("event: ledger\ndata: ${Ledger.encode(after.copy(board = after.board.withoutContacts()))}\n\n")
+        // Changed and announced in one go, so that the screens never see an older board after a newer one.
+        val after = synchronized(journal) {
+            val before = journal.ledger
+            val next = try {
+                journal.give(order)
+            } catch (problem: IOException) {
+                System.err.println("Could not save: ${problem.message}")
+                null
+            }
+            if (next != null && next != before) {
+                send("event: ledger\ndata: ${Ledger.encode(next.copy(board = next.board.withoutContacts()))}\n\n")
+            }
+            next
+        } ?: return reply(exchange, 507, "Could not save")
+        if (order is Order.Sign && order.credit !in after.board.credits) return reply(exchange, 422, "This run does not check out")
         reply(exchange, 200, "ok")
     }
 

@@ -94,13 +94,26 @@ class BoothKeeper(override var ledger: Ledger, events: dynamic) : Keeper {
     override fun give(order: Order) {
         ledger = ledger.after(order)
         listeners.forEach { it() }
-        line = line.then { post("/booth/orders", Ledger.encode(order)) }.then({ it }, { console.warn("The booth server did not answer") })
+        val text = Ledger.encode(order)
+        line = line.then { deliver(text) }
     }
 
     override fun onChange(run: () -> Unit) {
         listeners += run
     }
 }
+
+/** Sends an order until the server has answered, so that a run signed while the server restarts still gets on the board. */
+private fun deliver(order: String): Promise<Any?> = post("/booth/orders", order).then({ answer ->
+    val status = answer.asDynamic().status as Int
+    if (status >= 500) later(order) else Promise.resolve(answer)
+}, { later(order) }).unsafeCast<Promise<Any?>>()
+
+private fun later(order: String): Promise<Any?> = Promise<Any?> { done, _ ->
+    window.setTimeout({
+        done(null)
+    }, 1_000)
+}.then { deliver(order) }.unsafeCast<Promise<Any?>>()
 
 class BoothWire(private val events: dynamic) : Wire {
     private var line: Promise<Any?> = Promise.resolve(null)

@@ -24,8 +24,12 @@ fun main(arguments: Array<String>) {
     }
     val port = after("--port")?.toIntOrNull() ?: 8099
     val lan = "--lan" in options
-    val journal = Journal(Path.of(after("--data") ?: "booth-data"))
-    journal.rewrite()
+    val journal = try {
+        Journal(Path.of(after("--data") ?: "booth-data"))
+    } catch (problem: FolderInUse) {
+        System.err.println("${problem.message}. Its screens are at http://localhost:$port")
+        exitProcess(1)
+    }
     val server = try {
         Server(journal, port, lan).start()
     } catch (_: java.net.BindException) {

@@ -495,6 +495,7 @@ class Director(
             copies += Copy(ghost, null, .42)
             after(rules.travelMs / 1000.0 - .03) {
                 flash = .10
+                spotPower.value = 1.7
                 shake = 1.0
                 if (live) sound.caught(lightX)
                 hurt()
@@ -661,7 +662,9 @@ class Director(
         look.words = words.value
         look.wordReach = .42 + .10 * sin(time * .7)
         flash *= 1 - approach(11.0, dt)
-        look.flash = flash + (spotWidth.value - 1).coerceAtLeast(0.0).pow(2) * .09
+        // The light surges; the dark stays dark.
+        look.exposure = 1 + flash * 5
+        look.flash = (spotWidth.value - 1).coerceAtLeast(0.0).pow(2) * .09
         look.wind *= 1 - approach(1.2, dt)
         for (i in tapes.indices) {
             tapes[i] *= 1 - approach(4.5, dt)

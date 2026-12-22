@@ -33,6 +33,7 @@ class ServerTest {
     @AfterTest
     fun stop() {
         server.close()
+        journal.close()
         folder.toFile().deleteRecursively()
     }
 
@@ -103,6 +104,22 @@ class ServerTest {
         post("/booth/orders", Ledger.encode(Order.Sign(Runs.credit("AAA", 1, contact = "fan@example.com"))))
         assertFalse("example.com" in heard.next())
         assertContains(Ledger.encode(journal.ledger), "fan@example.com")
+    }
+
+    @Test
+    fun the_screens_never_see_an_older_board_after_a_newer_one() {
+        val heard = listen()
+        val runs = (1..12).map { Runs.credit("P${('A'.code + it).toChar()}X", it) }
+        runs.map { run -> thread { assertEquals(200, post("/booth/orders", Ledger.encode(Order.Sign(run)))) } }.forEach { it.join() }
+        val sizes = runs.map { Ledger.decode(heard.next())!!.board.credits.size }
+        assertEquals((1..12).toList(), sizes)
+    }
+
+    @Test
+    fun the_same_run_sent_twice_counts_once() {
+        val run = Ledger.encode(Order.Sign(Runs.credit("AAA", 1)))
+        repeat(2) { assertEquals(200, post("/booth/orders", run)) }
+        assertEquals(1, journal.ledger.board.credits.size)
     }
 
     @Test
