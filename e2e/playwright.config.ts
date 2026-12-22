@@ -3,7 +3,8 @@ import { defineConfig } from '@playwright/test'
 // The tests open the finished web files. Build them first: ./gradlew :stage:jsBrowserDistribution
 export default defineConfig({
   testDir: '.',
-  timeout: 60_000,
+  // A build server has no graphics card and draws every picture on the processor.
+  timeout: process.env.CI ? 180_000 : 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,
   workers: process.env.CI ? 2 : 3,
