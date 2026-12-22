@@ -1,5 +1,11 @@
 # Off Script: a booth game that reads your next move
 
+[![CI](https://github.com/Marc-Dvci/off-script/actions/workflows/ci.yml/badge.svg)](https://github.com/Marc-Dvci/off-script/actions/workflows/ci.yml)
+[![Qodana](https://github.com/Marc-Dvci/off-script/actions/workflows/qodana.yml/badge.svg)](https://github.com/Marc-Dvci/off-script/actions/workflows/qodana.yml)
+![151 tests](https://img.shields.io/badge/tests-151-101114)
+![Rules: 99% of lines covered](https://img.shields.io/badge/rules_covered-99%25-101114)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-101114)](LICENSE)
+
 **A 45-second arcade game for the Cloud9 booth. A machine learns your habits and writes your next move before you make it. Go off script.**
 
 ![Both screens of the game. On the dark stage a performer leaps to the right while a spotlight lands on a pale copy of them in the middle, crossed out in red. On the white page beside it, the machine's lines are typed out, and the wrong ones are corrected in red pencil.](docs/both-screens.jpg)
@@ -10,19 +16,19 @@ I peaked Grandmaster in League of Legends solo queue as a Nautilus one-trick. If
 |---|---|
 | Category | 3, Event Mini Game |
 | Controls | Three keys, three arcade buttons, a gamepad or a finger |
-| Built with | Kotlin Multiplatform 2.5: one set of rules, compiled for the browser and for the booth server |
+| Built with | Kotlin Multiplatform 2.5, Junie and Qodana: one set of rules, compiled for the browser and for the booth server |
 | Measured | The machine wrote 42% of the moves of 124 people it had never seen. Luck writes 33% |
 | Runs | In a browser, or offline at a booth from one 3 MB file |
 
-[See it](#see-it) · [Run it](#run-it) · [How it reads you](#how-it-reads-you) · [At a booth](#at-a-booth) · [Evidence](#evidence)
+[See it](#see-it) · [Run it](#run-it) · [How it reads you](#how-it-reads-you) · [JetBrains tools](#jetbrains-tools) · [At a booth](#at-a-booth) · [Evidence](#evidence)
 
 ## For judges
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | One Kotlin core for two platforms ([`core`](core/src/commonMain/kotlin/offscript/core)), a WebGL 2 renderer written for this game ([`Renderer.kt`](stage/src/jsMain/kotlin/offscript/stage/scene/Renderer.kt), [`haze.frag`](stage/src/jsMain/resources/shaders/haze.frag)), a server that replays every run ([`booth`](booth/src/main/kotlin/offscript/booth)) |
+| Technological implementation | One Kotlin core for two platforms ([`core`](core/src/commonMain/kotlin/offscript/core)), a WebGL 2 renderer written for this game ([`Renderer.kt`](stage/src/jsMain/kotlin/offscript/stage/scene/Renderer.kt), [`haze.frag`](stage/src/jsMain/resources/shaders/haze.frag)), a server that replays every run ([`booth`](booth/src/main/kotlin/offscript/booth)), and [what Junie did](AI_SHOWCASE.md) |
 | Design | A complete loop from title to board in about 70 seconds, two screens with two jobs, a page to take home |
-| Potential impact | [Set up a booth](docs/BOOTH.md): offline, a clean reset between players, the day's board, an export for the events team |
+| Potential impact | [Set up a booth](docs/BOOTH.md): offline, a clean reset between players, the day's board, a report of the day and an export for the events team |
 | Quality of the idea | The light pretends to be bad at its job, and the queue knows before the player does ([the twist](#the-twist)) |
 | Presentation | [See it](#see-it), or open the game with `?view=both` to watch both screens at once |
 
@@ -49,6 +55,10 @@ In act two it stops pretending and goes first.
 ![Act two. The machine wrote RIGHT, and the light and a pale copy are already there while the performer is still in the air.](docs/act-two.jpg)
 
 ### Your script
+
+When the time is up, the performer turns round for the first time and bows to you.
+
+![The bow. The performer faces the player with open arms, in a white tailcoat with black lapels and a headset, in front of a dark arena full of lit phones.](docs/bow.jpg)
 
 The run ends on your own page: every line, every correction, the score, and a habit if there is one. Sign it with three letters, and print it if you like.
 
@@ -87,15 +97,19 @@ At the end you are told a habit only when luck does not explain it. Of 1,000 pla
 
 ![Diagram. The core module holds the reader, the show, the replay and the ledger in common Kotlin. It compiles to Kotlin/JS for the stage in the browser and to Kotlin/JVM for the booth server. The two exchange messages.](docs/architecture.png)
 
-| JetBrains technology | What it does here |
+Everything on the stage is original and made in code when the page opens. The performer is sculpted from simple solids and wrapped in a skin of triangles ([`Sculpt.kt`](stage/src/jsMain/kotlin/offscript/stage/body/Sculpt.kt)). The leaps are poses with springs between them ([`Dancer.kt`](stage/src/jsMain/kotlin/offscript/stage/body/Dancer.kt)), and the coat moves like cloth ([`Coat.kt`](stage/src/jsMain/kotlin/offscript/stage/body/Coat.kt)). The light is added up along each line of sight through the haze, with the performer's shadow in it. The drums, the crowd and the applause are worked out from noise and sine waves ([`Sound.kt`](stage/src/jsMain/kotlin/offscript/stage/sound/Sound.kt)).
+
+## JetBrains tools
+
+| Tool | What it does here |
 |---|---|
+| Junie | Reviewed the rules, the server and the stage, wrote the property tests, built the report of the day, and planted nine bugs to check that the tests catch them. [The record](AI_SHOWCASE.md) has every brief and every answer |
 | Kotlin Multiplatform | The rules exist once. The browser plays a run, the server plays it again, and both get the same score to the last bit |
 | Kotlin/JS | The whole game in the browser: renderer, animation, cloth, sound, pages |
 | Kotlin/JVM | The booth server, on the JDK alone |
 | kotlinx.serialization | Every message between the screens and every line on the disk is a typed Kotlin object |
 | Kover | Coverage of the rules, with a floor that fails the build |
-
-Everything on the stage is original and made in code when the page opens. The performer is sculpted from simple solids and wrapped in a skin of triangles ([`Sculpt.kt`](stage/src/jsMain/kotlin/offscript/stage/body/Sculpt.kt)). The coat moves like cloth ([`Coat.kt`](stage/src/jsMain/kotlin/offscript/stage/body/Coat.kt)). The light is added up along each line of sight through the haze, with the performer's shadow in it. The drums, the crowd and the applause are worked out from noise and sine waves ([`Sound.kt`](stage/src/jsMain/kotlin/offscript/stage/sound/Sound.kt)).
+| Qodana | JetBrains' inspections on every push |
 
 ## At a booth
 
@@ -106,7 +120,7 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 - **The board survives a pulled plug.** Each run is on the disk before the server confirms it.
 - **Nobody can type in a score.** The server plays every run again from its key presses and refuses one that does not add up.
 - **A pro can be the one to beat.** Staff pick any run, and the stage performs it again between players, move for move.
-- **The events team gets a spreadsheet.** An optional last step asks players for an email.
+- **The events team sees how the day went.** The staff desk counts players hour by hour, names the hardest and the easiest to read, and gives everything as a spreadsheet. An optional last step asks players for an email.
 
 [Set up a booth](docs/BOOTH.md) walks through it.
 
@@ -115,17 +129,18 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 | Claim | Measured or tested by |
 |---|---|
 | It writes 42.1% of real people's moves (95% range 40.0 to 44.2), against 34.1% when the same moves are drawn by lot | [`People.kt`](core/src/jvmTest/kotlin/offscript/core/People.kt), [method](docs/METHOD.md) |
-| The queue's screen cannot give a move away | [`ScriptTest`](core/src/commonTest/kotlin/offscript/core/ScriptTest.kt) `a_sealed_line_never_says_where`, [`page.spec.ts`](e2e/page.spec.ts) `the bar is as wide for every mark` |
+| The queue's screen never says where a covered line points | [`ScriptTest`](core/src/commonTest/kotlin/offscript/core/ScriptTest.kt) `a_sealed_line_never_says_where`, [`page.spec.ts`](e2e/page.spec.ts) `the bar is as wide for every mark`, `a wait does not tell the other screen what the machine expected` |
 | The machine writes before you move | [`ShowTest`](core/src/commonTest/kotlin/offscript/core/ShowTest.kt) `what_the_machine_wrote_does_not_depend_on_the_move_that_follows` |
 | Browser and server agree to the last bit | [`ReaderTest`](core/src/commonTest/kotlin/offscript/core/ReaderTest.kt) `the_same_run_gives_the_same_numbers_on_every_platform`, run on both |
 | A made-up score is refused | [`ServerTest`](booth/src/test/kotlin/offscript/booth/ServerTest.kt) `a_made_up_score_is_refused` |
 | The board survives a hard stop | [`JournalTest`](booth/src/test/kotlin/offscript/booth/JournalTest.kt) `the_board_is_there_after_the_program_was_killed` |
+| A run signed while the server is away still reaches the board | [`booth.spec.ts`](e2e/booth.spec.ts) `a run signed while the server is away reaches the board, even if the window is closed first` |
 | Nothing of one player is left for the next | [`game.spec.ts`](e2e/game.spec.ts) |
 | A luck player is almost never told a habit | [`HabitTest`](core/src/commonTest/kotlin/offscript/core/HabitTest.kt) `a_player_who_chooses_by_luck_is_almost_never_accused` |
 | It keeps going: 137 runs in a row with nobody at the keys, memory steady at 5.7 MB | [`soak.mjs`](e2e/soak.mjs) |
 | It opens without a network after the first visit | [`game.spec.ts`](e2e/game.spec.ts) |
 
-100 tests: 64 on the rules, each run on the JVM and in JavaScript, 15 on the booth server, and 21 in a browser with real key presses. The rules have 99% of their lines and 86% of their branches covered.
+151 tests: 96 on the rules, each run on the JVM and in JavaScript, 25 on the booth server, and 30 in a browser with real key presses. Eight of them play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
 
 ```
 ./gradlew check                                   # style, rules on both platforms, coverage floor, booth server

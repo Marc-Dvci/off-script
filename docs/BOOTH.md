@@ -44,6 +44,7 @@ From the first key to the signature takes just under a minute, so one booth welc
 
 Open `http://localhost:8099/?view=staff` on the booth's computer.
 
+- **Today** says how the day is going: players in each hour, the machine against luck, the hardest and the easiest player to read, the most common habit.
 - **Make it the run to beat** puts a run on the title screen and has the stage perform it between players. Invite a Cloud9 player to record one in the morning.
 - **Remove** takes a name off the board.
 - **Download as a spreadsheet** gives one row per run: day, name, score, moves, habit and contact.
