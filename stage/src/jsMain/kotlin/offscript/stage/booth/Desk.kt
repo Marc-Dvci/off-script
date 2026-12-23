@@ -105,7 +105,7 @@ class Desk(parent: Element, private val keeper: Keeper, private val today: () ->
     private fun settings() {
         val now = keeper.ledger.settings
         root.add("h2", text = "Settings")
-        val event = field("Event name, on the queue's screen", now.event)
+        val event = field("Event name, on the line's screen", now.event)
         val volume = root.add("label") { add("span", text = "Volume") }.add("input") as HTMLInputElement
         volume.type = "range"
         volume.min = "0"

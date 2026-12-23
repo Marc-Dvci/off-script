@@ -25,15 +25,15 @@ fun main() {
     joinBooth(options.get("view")) { keeper, wire, onServer ->
         if (!onServer) keepOffline()
         when (options.get("view")) {
-            "page" -> queueScreen(wire)
+            "page" -> lineScreen(wire)
             "staff" -> Desk(document.body!!, keeper, ::today)
             else -> stage(options, keeper, wire)
         }
     }
 }
 
-private fun queueScreen(wire: Wire) {
-    document.title = "Off Script: the queue's screen"
+private fun lineScreen(wire: Wire) {
+    document.title = "Off Script: the line's screen"
     val page = Page(document.body!!)
     wire.listen(page::hear)
     wire.onJoin { wire.send(Message.Hello) }

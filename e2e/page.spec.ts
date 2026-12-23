@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { expect } from '@playwright/test'
 import { begin, finish, open, play, scene, test, tick } from './show'
 
-test('the queue sees that a line is written, and what it says only after the move', async ({ page }) => {
+test('the people in line see that a move is written, and what it says only after the move', async ({ page }) => {
   await open(page, '&view=both')
   await begin(page)
   for (let move = 0; move < 12; move++) {
@@ -124,7 +124,7 @@ test('the board starts empty after midnight, without a touch', async ({ page }) 
   await expect(page.locator('.page .nobody')).toBeVisible()
 })
 
-test('the newest name is on the queue\'s screen, however long the board', async ({ page, context }) => {
+test('the newest name is on the line\'s screen, however long the board', async ({ page, context }) => {
   await open(page)
   await finish(page)
   await page.keyboard.type('NEW')
@@ -207,7 +207,7 @@ test('the script prints on one page, with every line on it', async ({ page }) =>
   expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
 })
 
-for (const [name, path] of [['the queue\'s screen', '/?view=page'], ['the staff desk', '/?view=staff']]) {
+for (const [name, path] of [['the line\'s screen', '/?view=page'], ['the staff desk', '/?view=staff']]) {
   test(`${name} has no accessibility faults`, async ({ page }) => {
     await page.goto(path)
     await expect(page.locator('.page, .desk')).toBeVisible()

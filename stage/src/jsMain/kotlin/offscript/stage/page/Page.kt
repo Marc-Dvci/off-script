@@ -11,7 +11,7 @@ import offscript.core.Summary
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
 
-/** The screen that faces the queue: the script, writing itself. */
+/** The screen that faces the line: the script, writing itself. */
 class Page(parent: Element) {
     private val root = parent.add("section", "page") { setAttribute("aria-label", "The script") }
     private val act: HTMLElement

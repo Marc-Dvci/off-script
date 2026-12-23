@@ -226,7 +226,7 @@ class App(
         setAttribute("aria-label", "Other screens")
         val both = options.get("view") == "both"
         for ((view, name) in listOf(
-            (if (both) "stage" else "both") to (if (both) "Stage only" else "Both screens"), "page" to "The queue's screen",
+            (if (both) "stage" else "both") to (if (both) "Stage only" else "Both screens"), "page" to "The line's screen",
             "staff" to "Staff desk",
         )) {
             (add("a", text = name) as HTMLAnchorElement).apply {

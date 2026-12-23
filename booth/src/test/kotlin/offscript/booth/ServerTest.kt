@@ -46,7 +46,7 @@ class ServerTest {
         return client.send(request.build(), BodyHandlers.ofString()).statusCode()
     }
 
-    /** Listens as the queue's screen does, and hands over every line of data. */
+    /** Listens as the line's screen does, and hands over every line of data. */
     private fun listen(): LinkedBlockingQueue<String> {
         val heard = LinkedBlockingQueue<String>()
         val line = URI("$here/booth/listen").toURL().openConnection() as HttpURLConnection

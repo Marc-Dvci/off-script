@@ -25,6 +25,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .doors.on { opacity: 1; pointer-events: auto; }
 .doors a, .doors button { color: #dfe6f5; text-decoration: none; border-bottom: 1px solid #dfe6f566; padding: 6px 0; }
 .doors a:hover, .doors button:hover { border-color: #dfe6f5; }
+@media (max-width: 620px) { .doors { left: 16px; right: 16px; top: 10px; gap: 14px; justify-content: space-between; font-size: 14px; } }
 
 /* ---- the page ---- */
 .page { position: absolute; inset: 0; background: #fff; color: var(--ink); overflow: hidden; container-type: size; }

@@ -1,7 +1,7 @@
 # Off Script: project guidelines
 
 Off Script is a 45-second arcade game for an event booth. A machine learns the player's habits and writes the next move before it is made. The
-player leaps between three marks and must not be where the light lands. A second screen shows the queue the machine's script.
+player leaps between three marks and must not be where the light lands. A second screen shows the people in line the machine's script.
 
 ## Layout
 
@@ -23,7 +23,7 @@ player leaps between three marks and must not be where the light lands. A second
 ## Rules
 
 - The line is sealed before the player moves. Nothing the player does may change a line that is already written.
-- The queue's screen never learns where a sealed line points until the move is made: not from a message, a length or a wording.
+- The line's screen never learns where a sealed move points until the move is made: not from a message, a length or a wording.
 - The browser plays a run and the server plays it again. Both must get the same numbers to the last bit, so `core` uses `Numbers`, `Dice` and plain
   arithmetic, never `kotlin.math.exp`, `ln`, `pow` or `kotlin.random`.
 - `Show` has no clock. The caller passes the time in milliseconds.

@@ -10,7 +10,7 @@ private const val HELP = """Off Script, for a booth without a network.
 
   --port 8099        the port to use
   --data booth-data  the folder that keeps the board
-  --lan              let another computer on this network show the queue's screen
+  --lan              let another computer on this network show the line's screen
   --quiet            do not open the browser
 """
 
@@ -38,7 +38,7 @@ fun main(arguments: Array<String>) {
     }
     val here = "http://localhost:${server.port}"
     println("The player's screen:  $here/?booth")
-    println("The queue's screen:   $here/?view=page")
+    println("The line's screen:    $here/?view=page")
     println("The staff desk:       $here/?view=staff")
     if (lan) addresses().forEach { println("From another computer: http://$it:${server.port}/?view=page") }
     println("Press Ctrl+C to stop. The board is kept in ${after("--data") ?: "booth-data"}.")

@@ -18,7 +18,7 @@ import kotlin.concurrent.thread
 /**
  * Serves both screens and joins them.
  *
- * Only this computer can change the board. With [lan] on, another computer on the same network can open the queue's
+ * Only this computer can change the board. With [lan] on, another computer on the same network can open the line's
  * screen, and sees names and scores but no contacts.
  */
 class Server(private val journal: Journal, port: Int, private val lan: Boolean = false) : AutoCloseable {

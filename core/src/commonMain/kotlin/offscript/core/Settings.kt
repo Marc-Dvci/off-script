@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 /** What the booth staff can change. */
 @Serializable
 data class Settings(
-    /** Shown on the queue's screen, for example the name of the event. */
+    /** Shown on the line's screen, for example the name of the event. */
     val event: String = "",
     val volume: Int = 80,
     /** Ask players for a way to reach them. Off unless staff turn it on. */

@@ -19,7 +19,7 @@ class Booth {
     this.program = spawn(java, ['-jar', jar, '--quiet', '--port', port, '--data', this.data])
     this.address = await new Promise((ready, failed) => {
       this.program!.stdout!.on('data', text => {
-        const found = /queue's screen:\s+(http:\/\/[^/]+)/.exec(String(text))
+        const found = /line's screen:\s+(http:\/\/[^/]+)/.exec(String(text))
         if (found) ready(found[1])
       })
       this.program!.stderr!.on('data', text => failed(new Error(String(text))))
@@ -52,7 +52,7 @@ test.beforeEach(async () => {
 })
 test.afterEach(() => booth.close())
 
-test('the queue follows from its own window, and the board reaches it', async ({ page, browser }) => {
+test('the line follows from its own window, and the board reaches it', async ({ page, browser }) => {
   const queue = await (await browser.newContext()).newPage()
   await queue.goto(`${booth.address}/?view=page`)
   await stage(page, booth)
@@ -96,7 +96,7 @@ test('a run goes on, and is saved, when the server is killed in the middle of it
   await page.keyboard.press('ArrowLeft')
   await tick(page, 900)
   await booth.start(port)
-  // The queue's screen finds its line again, and catches up with what it missed.
+  // The line's screen finds its place again, and catches up with what it missed.
   await expect(queue.locator('.line.written, .line.off')).toHaveCount(3, { timeout: 15_000 })
 })
 
@@ -115,7 +115,7 @@ test('a run signed while the server is away reaches the board, even if the windo
   await expect.poll(async () => (await (await next.request.get(`${booth.address}/booth/ledger`)).json()).board.credits.map((it: { name: string }) => it.name)).toEqual(['OFF'])
 })
 
-test('the orders of two windows wait side by side, and the queue\'s window leaves them alone', async ({ page, context }) => {
+test('the orders of two windows wait side by side, and the line\'s window leaves them alone', async ({ page, context }) => {
   await stage(page, booth)
   const desk = await context.newPage()
   await desk.goto(`${booth.address}/?view=staff`)

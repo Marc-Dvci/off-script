@@ -27,9 +27,9 @@ I peaked Grandmaster in League of Legends solo queue as a Nautilus one-trick. If
 | Criterion | Where to look |
 |---|---|
 | Technological implementation | One Kotlin core for two platforms ([`core`](core/src/commonMain/kotlin/offscript/core)), a WebGL 2 renderer written for this game ([`Renderer.kt`](stage/src/jsMain/kotlin/offscript/stage/scene/Renderer.kt), [`haze.frag`](stage/src/jsMain/resources/shaders/haze.frag)), a server that replays every run ([`booth`](booth/src/main/kotlin/offscript/booth)), and [what Junie did](AI_SHOWCASE.md) |
-| Design | A complete loop from title to board in about 70 seconds, two screens with two jobs, a page to take home |
+| Design | A complete loop from title to board in about 70 seconds a player, two screens with two jobs, a page to take home |
 | Potential impact | [Set up a booth](docs/BOOTH.md): offline, a clean reset between players, the day's board, a report of the day and an export for the events team |
-| Quality of the idea | The light pretends to be bad at its job, and the queue knows before the player does ([the twist](#the-twist)) |
+| Quality of the idea | The light pretends to be bad at its job, and the line knows before the player does ([the twist](#the-twist)) |
 | Presentation | [See it](#see-it), or open the game with `?view=both` to watch both screens at once |
 
 ## See it
@@ -38,17 +38,17 @@ You stand on a dark stage with three marks. Press left, middle or right. The lig
 
 ![A few moves of act one. The performer leaps from mark to mark, the light lands on pale copies of them, and the page beside it types and corrects itself.](docs/play.gif)
 
-The other screen faces the queue. Before each move, the machine types where you will go and covers the word with a black bar. The bar lifts when you press the key. If the machine was wrong, a red pencil corrects it, and the score so far moves towards the score to beat.
+The other screen faces the line. Before each move, the machine types where you will go and covers the word with a black bar. The bar lifts when you press the key. If the machine was wrong, a red pencil corrects it, and the score so far moves towards the score to beat.
 
 ### The twist
 
-Andre Agassi could read Boris Becker's serve from the way Becker stuck out his tongue. [He said](https://nowiknow.com/how-to-lick-a-killer-serve/) the hardest part was "not letting him know that I knew this".
+Andre Agassi could read Boris Becker's serve from the way Becker stuck out his tongue. He used it sparingly, so that Becker would not find out: he had to ["resist the temptation of reading his serve"](https://www.balls.ie/tennis/watch-andre-agassi-boris-becker-357560) for most of the match.
 
-The machine does the same. In act one, whenever it is sure of your next move, it points the light somewhere else. You feel quick. The queue sees "Knew it. Say nothing." in the margin.
+The machine does the same. In act one, whenever it is sure of your next move, it points the light somewhere else. You feel quick. The line sees "Knew it. Say nothing." in the margin.
 
 Then the light goes out, and every leap you made hangs in the air at once. The ones the machine wrote are bright.
 
-![The interval. All the player's leaps from act one appear together as pale figures under the words: It wrote 15 of your 34 moves.](docs/interval.gif)
+![The interval. All the player's leaps from act one appear together as pale figures under the words: It wrote 19 of your 34 moves.](docs/interval.gif)
 
 In act two it stops pretending and goes first.
 
@@ -80,7 +80,7 @@ On Windows, use `gradlew.bat :booth:run`. The game opens at `http://localhost:80
 |---|---|
 | `/?view=both` | Both screens in one window, the quickest way to understand the game |
 | `/` | The player's screen |
-| `/?view=page` | The queue's screen, for a second monitor |
+| `/?view=page` | The line's screen, for a second monitor |
 | `/?view=staff` | The staff desk |
 
 Keys: `←` `↓` `→` or `A` `S` `D` to move, `F` for full screen, `M` for sound.
@@ -93,7 +93,7 @@ One reading takes a few millionths of a second, on the player's own computer. [T
 
 Points come only from moves the machine did not write, so being quick helps and being quick in a pattern does not. Act two counts double.
 
-At the end you are told a habit only when luck does not explain it. Of 1,000 players who choose by luck, 18 to 30 are told one.
+At the end you are told a habit only when luck does not explain it. Over 16,000 runs by players who choose by luck, 18 to 30 in 1,000 were told one.
 
 ## How it is built
 
@@ -117,7 +117,7 @@ Everything on the stage is original and made in code when the page opens. The pe
 
 One file runs the booth: `java -jar off-script-booth.jar`. It needs no network and no installation beyond Java.
 
-- **The queue stays involved.** They read the machine's mind on their own screen, and learn where it expected the player only once the move is made.
+- **The line stays involved.** People read the machine's mind on their own screen, and learn where it expected the player only once the move is made.
 - **It resets by itself.** A player who walks away gives the stage back in a few seconds.
 - **The board survives a pulled plug.** Each run is on the disk before the server confirms it.
 - **Nobody can type in a score.** The server plays every run again from its key presses and refuses one that does not add up.
@@ -131,7 +131,7 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 | Claim | Measured or tested by |
 |---|---|
 | It writes 42.1% of real people's moves (95% range 40.0 to 44.2), against 34.1% when the same moves are drawn by lot | [`People.kt`](core/src/jvmTest/kotlin/offscript/core/People.kt), [method](docs/METHOD.md) |
-| The queue's screen never says where a covered line points | [`ScriptTest`](core/src/commonTest/kotlin/offscript/core/ScriptTest.kt) `a_sealed_line_never_says_where`, [`page.spec.ts`](e2e/page.spec.ts) `the bar is as wide for every mark`, `a wait does not tell the other screen what the machine expected` |
+| The line's screen never says what a covered word is | [`ScriptTest`](core/src/commonTest/kotlin/offscript/core/ScriptTest.kt) `a_sealed_line_never_says_where`, [`page.spec.ts`](e2e/page.spec.ts) `the bar is as wide for every mark`, `a wait does not tell the other screen what the machine expected` |
 | The machine writes before you move | [`ShowTest`](core/src/commonTest/kotlin/offscript/core/ShowTest.kt) `what_the_machine_wrote_does_not_depend_on_the_move_that_follows` |
 | Browser and server agree to the last bit | [`ReaderTest`](core/src/commonTest/kotlin/offscript/core/ReaderTest.kt) `the_same_run_gives_the_same_numbers_on_every_platform`, run on both |
 | A made-up score is refused | [`ServerTest`](booth/src/test/kotlin/offscript/booth/ServerTest.kt) `a_made_up_score_is_refused` |
@@ -143,7 +143,7 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 | It keeps going: 88 runs in a row with nobody at the keys, the page's memory steady under 6 MB | [`soak.mjs`](e2e/soak.mjs) |
 | It opens without a network after the first visit | [`game.spec.ts`](e2e/game.spec.ts) |
 
-162 tests: 98 on the rules, each run on the JVM and in JavaScript, 26 on the booth server, and 38 in a browser with real key presses. Eight of them play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
+162 tests: 98 on the rules, each run on the JVM and in JavaScript, 26 on the booth server, and 38 in a browser with real key presses. Eight of the tests on the rules play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
 
 ```
 ./gradlew check                                   # style, rules on both platforms, coverage floor, booth server

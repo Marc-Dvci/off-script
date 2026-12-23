@@ -1,6 +1,6 @@
 package offscript.core
 
-/** The words on the page the queue reads. */
+/** The words on the page the line reads while it waits. */
 object Script {
     val opening = listOf(
         "A bare stage. Three marks. One light.",

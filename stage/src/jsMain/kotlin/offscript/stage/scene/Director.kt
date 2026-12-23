@@ -213,7 +213,13 @@ class Director(
 
     private fun drawTitle() {
         val best = leader
-        val note = if (best == null) "45 seconds. Three keys. Be hard to read." else "To beat: ${best.name}, ${best.score.grouped()}"
+        val note = if (best ==
+            null
+        ) {
+            "45 seconds. Three ${if (touch) "marks" else "keys"}. Be hard to read."
+        } else {
+            "To beat: ${best.name}, ${best.score.grouped()}"
+        }
         lettering.title(clamp01((title - .9) / .55), if (touch) "Tap the stage to play" else "Press \u2190 \u2193 \u2192 to play", note)
     }
 

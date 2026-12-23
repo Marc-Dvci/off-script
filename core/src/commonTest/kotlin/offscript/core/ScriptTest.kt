@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class ScriptTest {
     private val beats = (1..30).flatMap { Players.play(Players.mostly(.4, Players.goesRound), it).beats }
 
-    /** The queue could shout it to the player, so the page must not know it either. */
+    /** The line could shout it to the player, so the page must not know it either. */
     @Test
     fun a_sealed_line_never_says_where() {
         for (index in 0..200) {

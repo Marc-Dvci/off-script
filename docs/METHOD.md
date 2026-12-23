@@ -35,9 +35,9 @@ A player who chooses by luck scores about 6,100. One who goes round in the same 
 
 ## Measured on people
 
-The reader was tested on people playing another game. In [a published study](https://pubmed.ncbi.nlm.nih.gov/38657419/) (Brockbank and Vul, 2024), pairs of strangers played rock, paper, scissors against each other for hundreds of rounds. Three choices, an opponent, and a reason to be unpredictable: the same situation as on the stage. Each throw became a mark, and the reader met every player fresh.
+The reader was tested on people playing another game. For [a published study](https://www.mdpi.com/2073-4336/12/3/70) (Brockbank and Vul, 2021), strangers were paired and played 300 rounds of rock, paper, scissors against each other. Three choices, an opponent, and a reason to be unpredictable: the same situation as on the stage. Each throw became a mark, and the reader met every player fresh.
 
-| First 45 moves of 124 players in 62 games | Written correctly |
+| First 45 moves of the 124 players in the study's file, 62 pairs | Written correctly |
 |---|---:|
 | Real players | 42.1% (95% range 40.0 to 44.2) |
 | Real players, last 20 of the 45 | 45.2% |
@@ -54,7 +54,7 @@ The reader's settings were chosen with played-out habits only, before this test,
 
 [`Habit`](../core/src/commonMain/kotlin/offscript/core/Habit.kt) checks 16 possible habits after a run. For each one it works out how often luck alone would give a count that high. Testing 16 at once makes a false alarm more likely, so each has to pass a bar 16 times as strict.
 
-A run depends on its own moves, so that sum alone does not settle it. I also played out 16,000 runs by players who choose by luck, 4,000 at each of four speeds. Between 18 and 30 in 1,000 were told a habit.
+A run depends on its own moves, so that sum alone does not settle it. [A test](../core/src/commonTest/kotlin/offscript/core/HabitTest.kt) also plays out 16,000 runs by players who choose by luck, 4,000 at each of four speeds. Between 18 and 30 in 1,000 were told a habit.
 
 ## The same answer everywhere
 

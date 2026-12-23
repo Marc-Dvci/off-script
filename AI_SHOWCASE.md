@@ -30,9 +30,9 @@ first one. And a message whose answer got lost was sent again a second later, wh
 Orders now carry a number and a name, the folder belongs to one program at a time, and the server knows a second copy when it sees one. Each case has
 its own test, and one of them really kills the program.
 
-## What the queue must not know
+## What the line must not know
 
-The queue's screen shows a black bar where the machine's guess is. The bar is always the same width, so its length gives nothing away. I had tested that.
+The line's screen shows a black bar where the machine's guess is. The bar is always the same width, so its length gives nothing away. I had tested that.
 
 Junie read the message behind the bar. When a player waits too long, the line is dropped and the next one says the same thing, and the message about the
 dropped line still carried the guess. Nobody could see it on the page. Someone with the developer tools open could. A wait now says only
@@ -69,18 +69,12 @@ red. A light that follows the move. A tie that goes to the wrong player. An hour
 ## Qodana, on every push
 
 Qodana's first run listed 102 problems. I fixed 26: unused constants, an expression that needed brackets to be read correctly, two comparisons that were one range.
-The other 76 asked for the newest Kotlin syntax for unpacking values and declaring properties, and I set those four rules aside in [`qodana.yaml`](qodana.yaml), with the reason beside them.
+The other 76 asked for the newest Kotlin syntax for unpacking values and declaring properties. I set those rules aside in [`qodana.yaml`](qodana.yaml), with the reason beside them.
 The build now fails on the first new problem.
-
-## What I kept as it was
-
-Old habits fade each time their situation comes up again, and the method said they faded with time, so I corrected the method. The code is
-public, so a program that follows a run could work out the machine's next guess from the moves already played. The screens never show it, and the player has a
-third of a second.
 
 ## What worked
 
 - Ask how an event could go wrong in a day of 400 players. The best findings came from that sentence.
 - Ask for the exact steps that show a problem. "Sign while the server is down, then reload" takes a minute to check and turns into a test.
 - Ask what was checked and found in order, so that silence means something.
-- Measure before fixing. The frozen first key was a guess in the report, and half a second on the clock.
+- Measure before fixing. The frozen first key was a guess in the report, and 0.6 seconds on the clock.

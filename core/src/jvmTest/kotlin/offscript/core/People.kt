@@ -6,7 +6,7 @@ import kotlin.random.Random
 
 /**
  * Measures the reader on people it was not made for: pairs playing rock, paper, scissors against each other
- * (Brockbank and Vul, 2024). Each throw becomes a mark. The throw that would have been beaten stands in for the light, so
+ * (Brockbank and Vul, 2021). Each throw becomes a mark. The throw that would have been beaten stands in for the light, so
  * "caught" means "lost".
  *
  * Usage: ./gradlew :core:readPeople --args=path/to/file.csv

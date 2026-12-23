@@ -14,8 +14,9 @@ class HabitTest {
     @Test
     fun a_player_who_chooses_by_luck_is_almost_never_accused() {
         for (quickness in listOf(60, 350, 800, 1_300)) {
-            val accused = (1..400).count { Habit.strongest(Players.play(Players.luck, it, quickness).beats) != null }
-            assertTrue(accused <= 400 * Habit.FALSE_ALARM, "$accused of 400 at $quickness ms")
+            val accused = (1..4_000).count { Habit.strongest(Players.play(Players.luck, it, quickness).beats) != null }
+            assertTrue(accused <= 4_000 * Habit.FALSE_ALARM, "$accused of 4,000 at $quickness ms")
+            println("$accused of 4,000 at $quickness ms")
         }
     }
 

@@ -52,7 +52,7 @@ class JournalTest {
             java, "-cp", System.getProperty("java.class.path"), "offscript.booth.MainKt", "--quiet", "--port", "0", "--data", folder.toString(),
         ).redirectErrorStream(true).start()
         try {
-            val address = program.inputStream.bufferedReader().lineSequence().first { "queue's screen" in it }.substringAfter("http://").substringBefore("/")
+            val address = program.inputStream.bufferedReader().lineSequence().first { "line's screen" in it }.substringAfter("http://").substringBefore("/")
             val sign = HttpRequest.newBuilder(URI("http://$address/booth/orders"))
                 .POST(BodyPublishers.ofString(Ledger.encode(Order.Sign(Runs.credit("AAA", 1))))).build()
             assertEquals(200, HttpClient.newHttpClient().send(sign, BodyHandlers.discarding()).statusCode())
