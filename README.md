@@ -8,7 +8,7 @@
 
 **A 45-second arcade game for the Cloud9 booth. A machine learns your habits and writes your next move before you make it. Go off script.**
 
-![Both screens of the game. On the dark stage a performer leaps to the right while a spotlight lands on a pale copy of them in the middle, crossed out in red. On the white page beside it, the machine's lines are typed out, and the wrong ones are corrected in red pencil.](docs/both-screens.jpg)
+![Both screens of the game. On the dark stage a performer leaps to the left while a spotlight lands on a pale copy of them in the middle, crossed out in red. On the white page beside it, the machine's lines are typed out, and the wrong ones are corrected in red pencil.](docs/both-screens.jpg)
 
 I peaked Grandmaster in League of Legends solo queue as a Nautilus one-trick. If I can read which way you dodge, you are dead when I hit level 2. This game trains the other side of that.
 
@@ -26,7 +26,7 @@ I peaked Grandmaster in League of Legends solo queue as a Nautilus one-trick. If
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | One Kotlin core for two platforms ([`core`](core/src/commonMain/kotlin/offscript/core)), a WebGL 2 renderer written for this game ([`Renderer.kt`](stage/src/jsMain/kotlin/offscript/stage/scene/Renderer.kt), [`haze.frag`](stage/src/jsMain/resources/shaders/haze.frag)), a server that replays every run ([`booth`](booth/src/main/kotlin/offscript/booth)), and [what Junie did](AI_SHOWCASE.md) |
+| Technological implementation | One Kotlin core for two platforms ([`core`](core/src/commonMain/kotlin/offscript/core)), a WebGL 2 renderer written for this game ([`Renderer.kt`](stage/src/jsMain/kotlin/offscript/stage/scene/Renderer.kt), [`haze.frag`](stage/src/jsMain/resources/shaders/haze.frag)), a small neural network in common Kotlin that gives both platforms the same bits ([`Experience.kt`](core/src/commonMain/kotlin/offscript/core/Experience.kt)), a server that replays every run ([`booth`](booth/src/main/kotlin/offscript/booth)), and [what Junie did](AI_SHOWCASE.md) |
 | Design | A complete loop from title to board in about 70 seconds a player, two screens with two jobs, a page to take home |
 | Potential impact | [Set up a booth](docs/BOOTH.md): offline, a clean reset between players, the day's board, a report of the day and an export for the events team |
 | Quality of the idea | The light pretends to be bad at its job, and the line knows before the player does ([the twist](#the-twist)) |
@@ -48,7 +48,7 @@ The machine does the same. In act one, whenever it is sure of your next move, it
 
 Then the light goes out, and every leap you made hangs in the air at once. The ones the machine wrote are bright.
 
-![The interval. All the player's leaps from act one appear together as pale figures under the words: It wrote 19 of your 34 moves.](docs/interval.gif)
+![The interval. All the player's leaps from act one appear together as pale figures under the words: It wrote 13 of your 25 moves.](docs/interval.gif)
 
 In act two it stops pretending and goes first.
 
@@ -101,7 +101,9 @@ At the end you are told a habit only when luck does not explain it. Over 16,000 
 
 ## How it is built
 
-![Diagram. The core module holds the reader, the show, the replay and the ledger in common Kotlin. It compiles to Kotlin/JS for the stage in the browser and to Kotlin/JVM for the booth server. The two exchange messages.](docs/architecture.png)
+This is one real move, from the ten voices to the board:
+
+![Diagram. Before move 16 of a run, ten voices give LEFT, MIDDLE and RIGHT a chance. The reader weighs them to 14, 18 and 68%. The show seals the line under a black bar and, because it is sure and still in act one, points the light LEFT. The core is compiled to Kotlin/JS for the stage and to Kotlin/JVM for the booth, which plays the 47 key presses again, reaches the same 4,451 points and writes the run to the disk before it confirms.](docs/architecture.png)
 
 Everything on the stage is original and made in code when the page opens. The performer is sculpted from simple solids and wrapped in a skin of triangles ([`Sculpt.kt`](stage/src/jsMain/kotlin/offscript/stage/body/Sculpt.kt)). The leaps are poses with springs between them ([`Dancer.kt`](stage/src/jsMain/kotlin/offscript/stage/body/Dancer.kt)), and the coat moves like cloth ([`Coat.kt`](stage/src/jsMain/kotlin/offscript/stage/body/Coat.kt)). The light is added up along each line of sight through the haze, with the performer's shadow in it. The drums, the crowd and the applause are worked out from noise and sine waves ([`Sound.kt`](stage/src/jsMain/kotlin/offscript/stage/sound/Sound.kt)).
 
