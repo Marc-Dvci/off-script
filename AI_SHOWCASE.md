@@ -14,7 +14,8 @@ This page is the record of the JetBrains tools on this project: what I asked for
 | [The day in numbers](docs/junie/3-the-day-in-numbers.md) | 22.7 min | USD 0.30 | A new module with its tests, 4 of 4 planted bugs caught |
 | [Review of the stage](docs/junie/4-review-of-the-stage.md) | 18.4 min | USD 0.58 | 12 findings |
 | [A second look](docs/junie/5-second-look.md) | 19.2 min | USD 0.83 | The 24 findings checked again, 8 new problems in the fixes |
-| **Five sessions** | **83.1 min** | **USD 2.51** | |
+| [The new reader](docs/junie/6-the-new-reader.md) | 11.9 min | USD 0.45 | A review, tests for the network, 6 of 6 planted bugs caught |
+| **Six sessions** | **95.0 min** | **USD 2.96** | |
 
 [`.junie/AGENTS.md`](.junie/AGENTS.md) holds the rules Junie reads first. Each session ran in its own clone of the repository with a written brief. The
 table links each brief, with Junie's answer below it.
@@ -61,10 +62,21 @@ second. Junie had followed the rule and written a test that showed the odd resul
 
 The report is now the first thing on the staff desk.
 
+## One letter in 7,878
+
+To read people better in act two, I gave the machine a small network that has seen how other people behave. It is trained in Python and it runs in Kotlin, so the same
+arithmetic exists twice, and the numbers travel from one to the other as 7,878 letters in a source file.
+
+Junie read the two versions side by side and found them equal. Then it tried to break the Kotlin one without anybody noticing: the move and the light the wrong way
+round, one naming of the marks used for all six, a bracket moved in the arithmetic of the memory, one weight that never learns, no floor under the chances. Last, it
+changed a single letter. Every one of the six turned a test red.
+
+It also corrected my text. The method page said that the script writes every number of the reader, and it prints some of them for me to copy. The page now says so.
+
 ## Bugs on purpose
 
-A test that has never failed might be unable to. So two briefs asked for bugs: break the rules in a small way, one at a time, and confirm that a test turns
-red. A light that follows the move. A tie that goes to the wrong player. An hour that vanishes from the report. The tests caught nine out of nine.
+A test that has never failed might be unable to. So three of the briefs asked for bugs: break the rules in a small way, one at a time, and confirm that a test turns
+red. A light that follows the move. A tie that goes to the wrong player. An hour that vanishes from the report. With the six above, the tests caught fifteen out of fifteen.
 
 ## Qodana, on every push
 

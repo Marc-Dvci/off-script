@@ -20,7 +20,7 @@ Each observer counts what the player did in each situation. When a situation com
 
 The tenth voice is [`Experience`](../core/src/commonMain/kotlin/offscript/core/Experience.kt). It has never seen this player either, but it has seen other people, and it knows how habits tend to go on.
 
-The ten opinions are multiplied together, each raised to a weight. After the move, the weights shift towards the voices that expected it. No player is stored: the next one starts from zero.
+The ten opinions are multiplied together, each raised to a weight. After the move, the weights shift towards the voices that expected it. A wait teaches nothing: the next move is read as if it had not happened. No player is stored, and the next one starts from zero.
 
 ## What it knows about people
 
@@ -30,7 +30,7 @@ Two choices keep it about habits and not about rock, paper and scissors. The thr
 
 It needs the nine observers beside it. Someone who goes where the light has just been, six times out of ten, is read 40% of the time by the network alone and about 70% by the ten together, because that is their own habit and not a common one.
 
-[`training/train.py`](../training/train.py) downloads the data and works out every number of the reader in a little over a minute:
+[`training/train.py`](../training/train.py) downloads the data and works out every number of the reader in a little over a minute. It writes the network into `ExperienceNumbers.kt` and prints the settings of the nine observers:
 
 ```
 pip install -r training/requirements.txt

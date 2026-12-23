@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Marc-Dvci/off-script/actions/workflows/ci.yml/badge.svg)](https://github.com/Marc-Dvci/off-script/actions/workflows/ci.yml)
 [![Qodana](https://github.com/Marc-Dvci/off-script/actions/workflows/qodana.yml/badge.svg)](https://github.com/Marc-Dvci/off-script/actions/workflows/qodana.yml)
-![168 tests](https://img.shields.io/badge/tests-168-101114)
+![173 tests](https://img.shields.io/badge/tests-173-101114)
 ![Rules: 99% of lines covered](https://img.shields.io/badge/rules_covered-99%25-101114)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-101114)](LICENSE)
 
@@ -109,7 +109,7 @@ Everything on the stage is original and made in code when the page opens. The pe
 
 | Tool | What it does here |
 |---|---|
-| Junie | Reviewed the rules, the server and the stage, wrote the property tests, built the report of the day, and planted nine bugs to check that the tests catch them. [The record](AI_SHOWCASE.md) has every brief and every answer |
+| Junie | Reviewed the rules, the server and the stage, wrote the property tests, built the report of the day, and planted fifteen bugs to check that the tests catch them. [The record](AI_SHOWCASE.md) has every brief and every answer |
 | Kotlin Multiplatform | The rules exist once. The browser plays a run, the server plays it again, and both get the same score to the last bit |
 | Kotlin/JS | The whole game in the browser: renderer, animation, cloth, sound, pages |
 | Kotlin/JVM | The booth server, on the JDK alone |
@@ -135,7 +135,7 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 | Claim | Measured or tested by |
 |---|---|
 | It writes 45.9% of the moves of people it never met (95% range 43.8 to 48.1), against 33.6% when the same moves are drawn by lot | [`People.kt`](core/src/jvmTest/kotlin/offscript/core/People.kt), [method](docs/METHOD.md) |
-| Left, middle and right are treated alike, and the game reads a player exactly as the training did | [`ReaderTest`](core/src/commonTest/kotlin/offscript/core/ReaderTest.kt) `the_three_marks_are_treated_alike`, `the_game_reads_a_player_as_the_training_did` |
+| Left, middle and right are treated alike, and the game reads a player exactly as the training did | [`ReaderTest`](core/src/commonTest/kotlin/offscript/core/ReaderTest.kt) `the_three_marks_are_treated_alike`, `the_game_reads_a_player_as_the_training_did`, [`ExperienceTest`](core/src/commonTest/kotlin/offscript/core/ExperienceTest.kt) |
 | The line's screen never says what a covered word is | [`ScriptTest`](core/src/commonTest/kotlin/offscript/core/ScriptTest.kt) `a_sealed_line_never_says_where`, [`page.spec.ts`](e2e/page.spec.ts) `the bar is as wide for every mark`, `a wait does not tell the other screen what the machine expected` |
 | The machine writes before you move | [`ShowTest`](core/src/commonTest/kotlin/offscript/core/ShowTest.kt) `what_the_machine_wrote_does_not_depend_on_the_move_that_follows` |
 | Browser and server agree to the last bit | [`ReaderTest`](core/src/commonTest/kotlin/offscript/core/ReaderTest.kt) `the_same_run_gives_the_same_numbers_on_every_platform`, run on both |
@@ -149,7 +149,7 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 | It opens without a network after the first visit | [`game.spec.ts`](e2e/game.spec.ts) |
 | It stays fluid on a small computer: 60 pictures a second through a whole run at 1080p, on a graphics chip with two compute units | [`Pace.kt`](stage/src/jsMain/kotlin/offscript/stage/scene/Pace.kt), [`game.spec.ts`](e2e/game.spec.ts) `a computer that cannot keep up gets fewer pixels, soon, and more of them when it can` |
 
-168 tests: 103 on the rules, each run on the JVM and in JavaScript, 26 on the booth server, and 39 in a browser with real key presses. Eight of the tests on the rules play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
+173 tests: 108 on the rules, each run on the JVM and in JavaScript, 26 on the booth server, and 39 in a browser with real key presses. Eight of the tests on the rules play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
 
 ```
 ./gradlew check                                   # style, rules on both platforms, coverage floor, booth server
