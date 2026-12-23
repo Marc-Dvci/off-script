@@ -14,7 +14,7 @@ data class Rules(
     val patienceOneMs: IntRange = 1_600..2_400,
     val patienceTwoMs: IntRange = 900..1_500,
     /** In act one, a read at least this sure is hidden: the light goes somewhere else. */
-    val hideAbove: Double = 0.42,
+    val hideAbove: Double = 0.40,
     val points: Int = 100,
     val fastestBonus: Int = 50,
     /** Moves in act two count this many times, because the light no longer holds back. */

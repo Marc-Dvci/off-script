@@ -10,15 +10,24 @@ import kotlin.test.assertTrue
 class HabitTest {
     private fun found(player: Player, runs: Int = 60) = (1..runs).map { Habit.strongest(Players.play(player, it).beats) }
 
-    /** Quick players, slow ones, and players who are still for so long that the light finds them. */
-    @Test
-    fun a_player_who_chooses_by_luck_is_almost_never_accused() {
-        for (quickness in listOf(60, 350, 800, 1_300)) {
-            val accused = (1..4_000).count { Habit.strongest(Players.play(Players.luck, it, quickness).beats) != null }
-            assertTrue(accused <= 4_000 * Habit.FALSE_ALARM, "$accused of 4,000 at $quickness ms")
-            println("$accused of 4,000 at $quickness ms")
-        }
+    private fun assertAlmostNeverAccused(quickness: Int) {
+        val accused = (1..4_000).count { Habit.strongest(Players.play(Players.luck, it, quickness).beats) != null }
+        assertTrue(accused <= 4_000 * Habit.FALSE_ALARM, "$accused of 4,000 at $quickness ms")
+        println("$accused of 4,000 at $quickness ms")
     }
+
+    @Test
+    fun a_very_quick_player_who_chooses_by_luck_is_almost_never_accused() = assertAlmostNeverAccused(60)
+
+    @Test
+    fun a_player_who_chooses_by_luck_is_almost_never_accused() = assertAlmostNeverAccused(350)
+
+    @Test
+    fun a_slow_player_who_chooses_by_luck_is_almost_never_accused() = assertAlmostNeverAccused(800)
+
+    /** So slow that the light often finds them still. */
+    @Test
+    fun a_player_who_chooses_by_luck_and_often_waits_is_almost_never_accused() = assertAlmostNeverAccused(1_300)
 
     @Test
     fun a_wait_does_not_hide_that_a_player_follows_the_light() {

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Marc-Dvci/off-script/actions/workflows/ci.yml/badge.svg)](https://github.com/Marc-Dvci/off-script/actions/workflows/ci.yml)
 [![Qodana](https://github.com/Marc-Dvci/off-script/actions/workflows/qodana.yml/badge.svg)](https://github.com/Marc-Dvci/off-script/actions/workflows/qodana.yml)
-![163 tests](https://img.shields.io/badge/tests-163-101114)
+![168 tests](https://img.shields.io/badge/tests-168-101114)
 ![Rules: 99% of lines covered](https://img.shields.io/badge/rules_covered-99%25-101114)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-101114)](LICENSE)
 
@@ -17,7 +17,7 @@ I peaked Grandmaster in League of Legends solo queue as a Nautilus one-trick. If
 | Category | 3, Event Mini Game |
 | Controls | Three keys, three arcade buttons, a gamepad or a finger |
 | Built with | Kotlin Multiplatform 2.5, Junie and Qodana: one set of rules, compiled for the browser and for the booth server |
-| Measured | The machine wrote 42% of the moves of 124 people playing rock, paper, scissors. Luck writes 33% |
+| Measured | The machine wrote 46% of the moves of 124 people playing rock, paper, scissors, and 49% once it had seen 25 of them. Luck writes 33% |
 | Runs | In a browser, or offline at a booth from one 3 MB file |
 
 [See it](#see-it) · [Run it](#run-it) · [How it reads you](#how-it-reads-you) · [JetBrains tools](#jetbrains-tools) · [At a booth](#at-a-booth) · [Evidence](#evidence)
@@ -87,13 +87,17 @@ Keys: `←` `↓` `→` or `A` `S` `D` to move, `F` for full screen, `M` for sou
 
 ## How it reads you
 
-The machine starts every run knowing nothing about you. After each move, nine small observers update what they have seen: what you do after LEFT, after two moves in a row, after being caught, the last time this sequence came up, and so on. Each one gives the three marks a chance. The machine multiplies their opinions, and the observers that have been right about you count for more. Text compressors use the same method to guess the next letter. The idea of a machine that plays against human habits goes back to Claude Shannon and David Hagelbarger at Bell Labs in the 1950s.
+The machine starts every run knowing nothing about you. After each move, nine small observers update what they have seen: what you do after LEFT, after two moves in a row, after being caught, the last time this sequence came up, and so on.
 
-One reading takes a few millionths of a second, on the player's own computer. [The method](docs/METHOD.md) has the details and the measurements.
+It does know something about people. A small network, written in the same common Kotlin, has watched 192 of them play against a program that was predicting them, which is exactly the situation of act two. It has no idea who you are, but it has seen how habits tend to go on.
+
+Each of the ten gives the three marks a chance. The machine multiplies their opinions, and the ones that have been right about you count for more. Text compressors use the same method to guess the next letter. The idea of a machine that plays against human habits goes back to Claude Shannon and David Hagelbarger at Bell Labs in the 1950s.
+
+One reading takes about a twentieth of a millisecond, on the player's own computer. [The method](docs/METHOD.md) has the details and the measurements, and [one script](training/train.py) rebuilds every number of the reader from public data.
 
 Points come only from moves the machine did not write, so being quick helps and being quick in a pattern does not. Act two counts double.
 
-At the end you are told a habit only when luck does not explain it. Over 16,000 runs by players who choose by luck, 18 to 30 in 1,000 were told one.
+At the end you are told a habit only when luck does not explain it. Over 16,000 runs by players who choose by luck, 16 to 27 in 1,000 were told one.
 
 ## How it is built
 
@@ -130,7 +134,8 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 
 | Claim | Measured or tested by |
 |---|---|
-| It writes 42.1% of real people's moves (95% range 40.0 to 44.2), against 34.1% when the same moves are drawn by lot | [`People.kt`](core/src/jvmTest/kotlin/offscript/core/People.kt), [method](docs/METHOD.md) |
+| It writes 45.9% of the moves of people it never met (95% range 43.8 to 48.1), against 33.6% when the same moves are drawn by lot | [`People.kt`](core/src/jvmTest/kotlin/offscript/core/People.kt), [method](docs/METHOD.md) |
+| Left, middle and right are treated alike, and the game reads a player exactly as the training did | [`ReaderTest`](core/src/commonTest/kotlin/offscript/core/ReaderTest.kt) `the_three_marks_are_treated_alike`, `the_game_reads_a_player_as_the_training_did` |
 | The line's screen never says what a covered word is | [`ScriptTest`](core/src/commonTest/kotlin/offscript/core/ScriptTest.kt) `a_sealed_line_never_says_where`, [`page.spec.ts`](e2e/page.spec.ts) `the bar is as wide for every mark`, `a wait does not tell the other screen what the machine expected` |
 | The machine writes before you move | [`ShowTest`](core/src/commonTest/kotlin/offscript/core/ShowTest.kt) `what_the_machine_wrote_does_not_depend_on_the_move_that_follows` |
 | Browser and server agree to the last bit | [`ReaderTest`](core/src/commonTest/kotlin/offscript/core/ReaderTest.kt) `the_same_run_gives_the_same_numbers_on_every_platform`, run on both |
@@ -144,7 +149,7 @@ One file runs the booth: `java -jar off-script-booth.jar`. It needs no network a
 | It opens without a network after the first visit | [`game.spec.ts`](e2e/game.spec.ts) |
 | It stays fluid on a small computer: 60 pictures a second through a whole run at 1080p, on a graphics chip with two compute units | [`Pace.kt`](stage/src/jsMain/kotlin/offscript/stage/scene/Pace.kt), [`game.spec.ts`](e2e/game.spec.ts) `a computer that cannot keep up gets fewer pixels, soon, and more of them when it can` |
 
-163 tests: 98 on the rules, each run on the JVM and in JavaScript, 26 on the booth server, and 39 in a browser with real key presses. Eight of the tests on the rules play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
+168 tests: 103 on the rules, each run on the JVM and in JavaScript, 26 on the booth server, and 39 in a browser with real key presses. Eight of the tests on the rules play 2,000 random runs each. The rules have 99% of their lines and 89% of their branches covered.
 
 ```
 ./gradlew check                                   # style, rules on both platforms, coverage floor, booth server
@@ -159,6 +164,7 @@ cd e2e && npm ci && npx playwright install chromium && npx playwright test   # a
 | [`stage`](stage) | The game in the browser |
 | [`booth`](booth) | The offline server |
 | [`e2e`](e2e) | Browser tests with real key presses |
+| [`training`](training) | The script that works out the reader's numbers from public data |
 | [`docs`](docs) | The method, the booth guide, the pictures |
 
 ## Licence

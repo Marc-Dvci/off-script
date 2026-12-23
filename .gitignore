@@ -7,3 +7,5 @@ local.properties
 booth-data/
 test-results/
 playwright-report/
+.data/
+__pycache__/

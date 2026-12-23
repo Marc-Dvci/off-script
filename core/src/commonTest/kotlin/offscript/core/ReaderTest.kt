@@ -69,6 +69,47 @@ class ReaderTest {
         }
     }
 
+    /** training/train.py has its own copy of the reader. If the two drift apart, the numbers it chose no longer fit. */
+    @Test
+    fun the_game_reads_a_player_as_the_training_did() {
+        val moves = "LRRMLRMMLRLMRLRRMLRMLLRM"
+        val lights = "MRLMRRLMMRMMLLRMMRRLLMRM"
+        val expected = mapOf(
+            0 to listOf(0.333333333, 0.333333333, 0.333333333),
+            1 to listOf(0.333379140, 0.345374741, 0.321246119),
+            2 to listOf(0.371549841, 0.389868966, 0.238581193),
+            5 to listOf(0.317792508, 0.209695837, 0.472511654),
+            11 to listOf(0.309099292, 0.277201226, 0.413699482),
+            23 to listOf(0.196443265, 0.566085582, 0.237471152),
+        )
+        val reader = Reader()
+        for (i in moves.indices) {
+            val chances = reader.read().chances
+            expected[i]?.forEachIndexed { mark, chance -> assertTrue(abs(chance - chances[mark]) < 1e-8, "before move $i: $chance, $chances") }
+            reader.observe(markOf(moves[i]), markOf(lights[i]))
+        }
+    }
+
+    /** Whatever the player does, calling LEFT by another name must not change what is read. */
+    @Test
+    fun the_three_marks_are_treated_alike() {
+        val dice = Dice(12)
+        val run = List(40) { Mark.entries[dice.nextInt(3)] to Mark.entries[dice.nextInt(3)] }
+        for (naming in listOf(listOf(1, 2, 0), listOf(2, 1, 0), listOf(0, 2, 1))) {
+            val one = Reader()
+            val other = Reader()
+            for ((move, light) in run) {
+                val a = one.read().chances
+                val b = other.read().chances
+                for (mark in Mark.entries) assertTrue(abs(a[mark.ordinal] - b[naming[mark.ordinal]]) < 1e-9)
+                one.observe(move, light)
+                other.observe(Mark.entries[naming[move.ordinal]], Mark.entries[naming[light.ordinal]])
+            }
+        }
+    }
+
+    private fun markOf(letter: Char) = Mark.entries.first { it.name[0] == letter }
+
     /** The browser and the server must agree to the last bit at every move, or a fair score would be refused. */
     @Test
     fun the_same_run_gives_the_same_numbers_on_every_platform() {
@@ -85,11 +126,11 @@ class ReaderTest {
     }
 
     private companion object {
-        const val GOLDEN_SCORE = 6517
+        const val GOLDEN_SCORE = 6916
         const val GOLDEN_LINES =
-            "RrMmRrLrLrLrMlMmRlMrLrRmLrRmLrLmLmLmLrLmLrMlLlMrMmMrLrLrMrLrLrLlLlLlLlLlLlLlLlLlLlLlLlMmMmMmLlRrMmLlLlMmMmLlLlMm"
+            "RrRrRrLmLlRrMrMrLrLrLrLlMrLmLlLlLlRmLlMmLlRrLrMrLrLrLrLrLlLrLlLlRrLlLlLlRrLlLlRrLlLlMmRrLlRrLlRrMmLlMmRrMmLlMmLl"
 
         /** Every chance of every line of the run, folded into one number. */
-        const val GOLDEN_PRINT = -50030128182801495L
+        const val GOLDEN_PRINT = 4020462882385273862L
     }
 }

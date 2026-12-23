@@ -9,18 +9,30 @@ package offscript.core
 internal object Numbers {
     private const val LN2 = 0.6931471805599453
 
-    fun exp(x: Double): Double {
+    /** 1, 1, 1/2, 1/6... the series of the exponential. */
+    private val SERIES = DoubleArray(15).also { series ->
+        series[0] = 1.0
+        for (i in 1 until series.size) series[i] = series[i - 1] / i
+    }
+
+    /** The powers of two that a Double can hold, from the smallest to the largest that [exp] needs. */
+    private const val LOWEST_POWER = -1_022
+    private val POWERS_OF_TWO = DoubleArray(1 + 1_023 - LOWEST_POWER).also { powers ->
+        powers[-LOWEST_POWER] = 1.0
+        for (i in -LOWEST_POWER + 1 until powers.size) powers[i] = powers[i - 1] * 2
+        for (i in -LOWEST_POWER - 1 downTo 0) powers[i] = powers[i + 1] / 2
+    }
+
+    fun exp(x: Double): Double = exp(x, SERIES.lastIndex)
+
+    private fun exp(x: Double, terms: Int): Double {
         if (x < -700.0) return 0.0
         val scaled = x / LN2
         val whole = if (scaled >= 0) (scaled + 0.5).toInt() else (scaled - 0.5).toInt()
         val rest = x - whole * LN2
-        var term = 1.0
-        var sum = 1.0
-        for (i in 1..14) {
-            term *= rest / i
-            sum += term
-        }
-        return sum * powerOfTwo(whole)
+        var sum = 0.0
+        for (i in terms downTo 0) sum = sum * rest + SERIES[i]
+        return sum * POWERS_OF_TWO[whole - LOWEST_POWER]
     }
 
     fun ln(x: Double): Double {
@@ -48,11 +60,18 @@ internal object Numbers {
         return 2 * sum + exponent * LN2
     }
 
-    private fun powerOfTwo(n: Int): Double {
-        var result = 1.0
-        val factor = if (n >= 0) 2.0 else 0.5
-        repeat(if (n >= 0) n else -n) { result *= factor }
-        return result
+    /** From 0 to 1. Ten terms are plenty for a network whose own numbers are rounded, and it needs hundreds of these a move. */
+    fun sigmoid(x: Double): Double = 1 / (1 + exp(-x, 10))
+
+    /** From -1 to 1. */
+    fun tanh(x: Double): Double = 2 * sigmoid(2 * x) - 1
+
+    /** Turns scores into chances that add up to one. */
+    fun shares(scores: DoubleArray): DoubleArray {
+        val top = scores.max()
+        val raw = DoubleArray(scores.size) { exp(scores[it] - top) }
+        val total = raw.sum()
+        return DoubleArray(scores.size) { raw[it] / total }
     }
 }
 

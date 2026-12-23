@@ -7,10 +7,11 @@ player leaps between three marks and must not be where the light lands. A second
 
 | Path | What |
 |---|---|
-| `core/` | Common Kotlin for the JVM and JavaScript, no platform code: the reader (`Reader.kt`), a run (`Show.kt`, `Rules.kt`), a run as text and its replay (`Take.kt`), habits (`Habit.kt`), the end of a run (`Summary.kt`), the page's words (`Script.kt`), the board and what staff can change (`Board.kt`, `Ledger.kt`, `Settings.kt`), messages between the screens (`Message.kt`), numbers that never differ between platforms (`Numbers.kt`) |
+| `core/` | Common Kotlin for the JVM and JavaScript, no platform code: the reader (`Reader.kt`) and what it has seen of other people (`Experience.kt`, with its numbers in `ExperienceNumbers.kt`), a run (`Show.kt`, `Rules.kt`), a run as text and its replay (`Take.kt`), habits (`Habit.kt`), the end of a run (`Summary.kt`), the page's words (`Script.kt`), the board and what staff can change (`Board.kt`, `Ledger.kt`, `Settings.kt`), messages between the screens (`Message.kt`), numbers that never differ between platforms (`Numbers.kt`) |
 | `stage/` | Kotlin/JS: the WebGL 2 stage (`scene/`, `gl/`, `body/`), the sound (`sound/`), the pages (`page/`), storage and the staff desk (`booth/`). Shaders are in `resources/shaders` |
 | `booth/` | Kotlin/JVM: the offline server (`Server.kt`) and what it keeps on the disk (`Journal.kt`) |
 | `e2e/` | Playwright tests on the finished web files |
+| `training/` | The Python script that works out the reader's numbers from public data. It has its own copy of the reader, which must give the same chances as `Reader.kt` |
 
 ## Commands
 
