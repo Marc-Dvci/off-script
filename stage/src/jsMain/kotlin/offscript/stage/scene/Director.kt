@@ -150,10 +150,13 @@ class Director(
     private var title = 0.0
 
     init {
-        fun settle(seconds: Double) = repeat((seconds * 120).toInt()) {
-            dancer.update(1.0 / 120)
-            coat.step(dancer.joints, 1.0 / 120)
-            mane.step(dancer.joints, 1.0 / 120)
+        fun settle(seconds: Double) {
+            val steps = (seconds * 120).toInt()
+            repeat(steps) {
+                dancer.update(1.0 / 120)
+                coat.step(dancer.joints, 1.0 / 120, seen = it == steps - 1)
+                mane.step(dancer.joints, 1.0 / 120, seen = it == steps - 1)
+            }
         }
         settle(1.2)
         arrivals = listOf(-1 to Mark.RIGHT, 0 to Mark.MIDDLE, 1 to Mark.LEFT).associate { (way, from) ->
@@ -810,11 +813,11 @@ class Director(
         }
     }
 
-    fun draw(scale: Double) {
+    fun draw(detail: Detail) {
         dress.coat.update(coat.vertices)
         dress.mane.update(mane.vertices)
         look.ribbon = 1.0
-        renderer.draw(look, dancer.joints, dress, time, scale)
+        renderer.draw(look, dancer.joints, dress, time, detail)
     }
 
     private companion object {

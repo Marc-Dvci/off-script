@@ -3,8 +3,10 @@ package offscript.stage.gl
 import org.khronos.webgl.Float32Array
 import org.khronos.webgl.Uint32Array
 import org.khronos.webgl.Uint8Array
+import org.khronos.webgl.WebGLShader
 import org.khronos.webgl.WebGLUniformLocation
 import org.w3c.dom.HTMLCanvasElement
+import kotlin.math.ceil
 
 /** One attribute of a vertex layout. */
 class Attribute(val location: Int, val size: Int, val divisor: Int = 0)
@@ -16,6 +18,13 @@ class Program(private val gl: WebGL2RenderingContext, val name: String, private 
     private fun at(uniform: String) = locations.getOrPut(uniform) { gl.getUniformLocation(raw, uniform) }
 
     fun use(): Program = apply { gl.useProgram(raw) }
+
+    /** Waits for the graphics driver, and says what it did not like. */
+    fun check() {
+        if (gl.getProgramParameter(raw, G.LINK_STATUS) == true) return
+        val shaders = gl.getAttachedShaders(raw).orEmpty().mapNotNull { gl.getShaderInfoLog(it) }
+        error("$name: ${(shaders + gl.getProgramInfoLog(raw)).joinToString(" ")}")
+    }
 
     operator fun set(uniform: String, value: Int) = gl.uniform1i(at(uniform), value)
 
@@ -83,30 +92,47 @@ class SmoothTarget(val width: Int, val height: Int, val frame: Framebuffer, val 
 /** Everything that talks to the graphics card. */
 class Canvas(val element: HTMLCanvasElement) {
     val gl: WebGL2RenderingContext = open(element)
-    val samples: Int
+    private val most: Int
+    private val shaders = mutableMapOf<String, WebGLShader>()
     private val shared: WebGLVertexArrayObject
 
     init {
         gl.getExtension("EXT_color_buffer_float") ?: gl.getExtension("EXT_color_buffer_half_float")
         gl.getExtension("OES_texture_float_linear")
-        samples = minOf(4, gl.getParameter(G.MAX_SAMPLES) as Int)
+        most = gl.getParameter(G.MAX_SAMPLES) as Int
         shared = gl.createVertexArray()
         gl.pixelStorei(G.UNPACK_ALIGNMENT, 1)
     }
 
+    /** Hands a program to the driver without waiting for it, so that all of them are worked on side by side. [Program.check] waits. */
     fun program(name: String, vertex: String, fragment: String): Program {
         val raw = gl.createProgram() ?: error("No program")
-        for ((type, source) in listOf(G.VERTEX_SHADER to vertex, G.FRAGMENT_SHADER to fragment)) {
-            val shader = gl.createShader(type) ?: error("No shader")
-            gl.shaderSource(shader, source)
-            gl.compileShader(shader)
-            if (gl.getShaderParameter(shader, G.COMPILE_STATUS) != true) error("$name: ${gl.getShaderInfoLog(shader)}")
-            gl.attachShader(raw, shader)
-        }
+        gl.attachShader(raw, shader(G.VERTEX_SHADER, vertex))
+        gl.attachShader(raw, shader(G.FRAGMENT_SHADER, fragment))
         gl.linkProgram(raw)
-        if (gl.getProgramParameter(raw, G.LINK_STATUS) != true) error("$name: ${gl.getProgramInfoLog(raw)}")
         return Program(gl, name, raw)
     }
+
+    private fun shader(type: Int, source: String) = shaders.getOrPut(source) {
+        val shader = gl.createShader(type) ?: error("No shader")
+        gl.shaderSource(shader, source)
+        gl.compileShader(shader)
+        shader
+    }
+
+    /** Waits until everything ordered so far has been drawn. */
+    fun finish() {
+        gl.bindFramebuffer(G.FRAMEBUFFER, null)
+        gl.readPixels(0, 0, 1, 1, G.RGBA, G.UNSIGNED_BYTE, Uint8Array(4))
+    }
+
+    /** Draws only the lower [share] of a target of this size, until [everywhere]. */
+    fun only(width: Int, height: Int, share: Double) {
+        gl.enable(G.SCISSOR_TEST)
+        gl.scissor(0, 0, width, ceil(height * share).toInt().coerceIn(1, height))
+    }
+
+    fun everywhere() = gl.disable(G.SCISSOR_TEST)
 
     fun shape(data: FloatArray, indices: IntArray, layout: List<Attribute>, mode: Int = G.TRIANGLES, moving: Boolean = false): Shape {
         val array = gl.createVertexArray()
@@ -166,13 +192,13 @@ class Canvas(val element: HTMLCanvasElement) {
         return Target(size, size, frame, deep, deep)
     }
 
-    fun smooth(width: Int, height: Int): SmoothTarget {
+    fun smooth(width: Int, height: Int, samples: Int): SmoothTarget {
         val frame = gl.createFramebuffer() ?: error("No framebuffer")
         gl.bindFramebuffer(G.FRAMEBUFFER, frame)
         val stores = listOf(G.RGBA16F to G.COLOR_ATTACHMENT0, G.DEPTH_COMPONENT24 to G.DEPTH_ATTACHMENT).map { (format, slot) ->
             val store = gl.createRenderbuffer() ?: error("No renderbuffer")
             gl.bindRenderbuffer(G.RENDERBUFFER, store)
-            gl.renderbufferStorageMultisample(G.RENDERBUFFER, samples, format, width, height)
+            gl.renderbufferStorageMultisample(G.RENDERBUFFER, minOf(samples, most), format, width, height)
             gl.framebufferRenderbuffer(G.FRAMEBUFFER, slot, G.RENDERBUFFER, store)
             store
         }
@@ -256,8 +282,8 @@ class Canvas(val element: HTMLCanvasElement) {
         gl.deleteFramebuffer(target.frame)
     }
 
-    private companion object {
-        fun open(element: HTMLCanvasElement): WebGL2RenderingContext {
+    companion object {
+        private fun open(element: HTMLCanvasElement): WebGL2RenderingContext {
             val options = js("({antialias: false, alpha: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: false})")
             val context = element.asDynamic().getContext("webgl2", options)
                 ?: error("This browser has no WebGL 2, which the stage needs.")

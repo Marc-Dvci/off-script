@@ -23,7 +23,7 @@ class Mane {
         settled = false
     }
 
-    fun step(joints: Joints, seconds: Double) {
+    fun step(joints: Joints, seconds: Double, seen: Boolean = true) {
         if (settled && seconds < Coat.SHORTEST) return
         val head = joints.frames[Bone.HEAD.ordinal]
         val chest = joints.frames[Bone.CHEST.ordinal]
@@ -40,7 +40,7 @@ class Mane {
             settled = false
             return step(joints, 0.0)
         }
-        draw(head)
+        if (seen) draw(head)
     }
 
     private fun move(head: Frame, chest: Frame, dt: Double) {
@@ -97,19 +97,23 @@ class Mane {
             val radius = .0165 + .0150 * smooth(along * 2.4) - .0125 * smooth((along - .55) / .45)
             // It hangs in a loose wave.
             val wave = side * (sin(along * 8.5) * .010 * along) + other * (sin(along * 6.0 + 1) * .008 * along)
+            val middle = point + wave
             for (s in 0 until SIDES) {
                 val angle = 2 * PI * s / SIDES
-                val normal = side * cos(angle) + other * sin(angle)
+                val c = cos(angle)
+                val d = sin(angle)
                 // Locks: the outline is not quite round.
                 val lock = 1 + (.10 + .16 * along) * sin(angle * 3 + along * 5) + .08 * sin(angle * 5 - along * 9)
-                val p = point + wave + (side * (cos(angle) * 1.12) + other * (sin(angle) * .92)) * (maxOf(radius, .0012) * lock)
+                val out = maxOf(radius, .0012) * lock
+                val a = c * 1.12 * out
+                val b = d * .92 * out
                 val o = (r * SIDES + s) * Coat.STRIDE
-                vertices[o] = p.x.toFloat()
-                vertices[o + 1] = p.y.toFloat()
-                vertices[o + 2] = p.z.toFloat()
-                vertices[o + 3] = normal.x.toFloat()
-                vertices[o + 4] = normal.y.toFloat()
-                vertices[o + 5] = normal.z.toFloat()
+                vertices[o] = (middle.x + side.x * a + other.x * b).toFloat()
+                vertices[o + 1] = (middle.y + side.y * a + other.y * b).toFloat()
+                vertices[o + 2] = (middle.z + side.z * a + other.z * b).toFloat()
+                vertices[o + 3] = (side.x * c + other.x * d).toFloat()
+                vertices[o + 4] = (side.y * c + other.y * d).toFloat()
+                vertices[o + 5] = (side.z * c + other.z * d).toFloat()
                 vertices[o + 6] = along.toFloat()
                 vertices[o + 7] = (s.toFloat() / SIDES)
             }

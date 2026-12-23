@@ -52,6 +52,7 @@ internal object G {
     const val ONE_MINUS_SRC_ALPHA = 0x303
     const val BLEND = 0xBE2
     const val DEPTH_TEST = 0xB71
+    const val SCISSOR_TEST = 0xC11
     const val LEQUAL = 0x203
     const val UNSIGNED_BYTE = 0x1401
     const val UNSIGNED_INT = 0x1405

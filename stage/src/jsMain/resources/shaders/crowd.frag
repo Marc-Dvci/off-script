@@ -43,10 +43,12 @@ float person(vec2 p) {
 }
 
 void main() {
-  float d = person(vQuad);
+  // Below the shoulders there is only the width of the chest, and no light reaches its edge.
+  bool low = vQuad.y < -.72;
+  float d = low ? abs(vQuad.x + (fract(vPerson.x * 17.3) - .5) * .10) - .32 - .10 * vPerson.x : person(vQuad);
   if (d > 0.) discard;
   float side = clamp(-vWorld.x * .06, -1., 1.);
-  float edge = person(vQuad + vec2(side * .055, .045));
+  float edge = low ? -1. : person(vQuad + vec2(side * .055, .045));
   float rim = exp(min(edge, 0.) * 30.) * smoothstep(-.05, .02, edge + .03) * smoothstep(-.55, .1, vQuad.y);
   float far = length(vWorld - uEye);
   float middle = exp(-abs(vWorld.x) * .10);

@@ -26,6 +26,7 @@ import kotlin.math.sin
 /** Draws the stage. One picture goes through these steps: shadows, reflection, scene, haze, glow, film. */
 class Renderer(private val canvas: Canvas, private val shaders: Map<String, String>) {
     private val gl = canvas.gl
+    private val programs = mutableListOf<Program>()
     private val figure = program("figure.vert", "figure.frag")
     private val coat = program("coat.vert", "coat.frag")
     private val mane = program("coat.vert", "mane.frag")
@@ -38,8 +39,11 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
     private val strike = program("world.vert", "strike.frag")
     private val crowd = program("crowd.vert", "crowd.frag")
     private val light = program("light.vert", "light.frag")
-    private val haze = program("screen.vert", "haze.frag")
-    private val air = program("screen.vert", "air.frag")
+    private val haze = program("screen.vert", "haze.frag", "STEPS" to 26, "BEAM_STEPS" to 7)
+    private val hazeQuick = program("screen.vert", "haze.frag", "STEPS" to 14, "BEAM_STEPS" to 5)
+    private val hazeMirror = program("screen.vert", "haze.frag", "STEPS" to 10, "BEAM_STEPS" to 7)
+    private val air = program("screen.vert", "air.frag", "WIDE" to 4, "TAPS" to 10)
+    private val airQuick = program("screen.vert", "air.frag", "WIDE" to 3, "TAPS" to 5)
     private val blur = program("screen.vert", "blur.frag")
     private val down = program("screen.vert", "down.frag")
     private val up = program("screen.vert", "up.frag")
@@ -47,7 +51,18 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
     private val film = program("screen.vert", "final.frag")
 
     private val arena = Arena(canvas)
-    private val body: Shape = Sculpt.figure().let { canvas.shape(it.vertices, it.indices, BODY) }
+    private val body = figure(Sculpt.Care.FULL)
+
+    /** For the copies in the air, of which there can be thirty, and for the shadows. */
+    private val double = figure(Sculpt.Care.COPY)
+    private val blurred = figure(Sculpt.Care.BLURRED)
+
+    private fun performer(care: Sculpt.Care) = when (care) {
+        Sculpt.Care.FULL -> body
+        Sculpt.Care.COPY -> double
+        Sculpt.Care.BLURRED -> blurred
+    }
+
     private val noise = canvas.volume(NOISE, cloud())
     private val fullShadow = canvas.shadow(1024)
     private val bodyShadow = canvas.shadow(1024)
@@ -58,29 +73,39 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
     private var size: Sizes? = null
     private var frame = 0
 
-    private class Sizes(val width: Int, val height: Int, c: Canvas) {
-        val sharp: SmoothTarget = c.smooth(width, height)
+    init {
+        // By now the driver has worked on all of them while the figure was being modelled.
+        programs.forEach { it.check() }
+    }
+
+    private class Sizes(val width: Int, val height: Int, val detail: Detail, c: Canvas) {
+        val sharp: SmoothTarget = c.smooth(width, height, detail.samples)
         val scene: Target = c.target(width, height, depth = true)
         val lit: Target = c.target(width, height)
         val haze: Target = c.target(half(width), half(height))
         val mirror: Target = c.target(half(width), half(height), depth = true)
         val mirrorBack: Target = c.target(half(width), half(height))
         val mirrorHaze: Target = c.target(half(half(width)), half(half(height)))
-        val shafts: Target = c.target(half(width), half(height))
+        val shafts: Target = c.target(max(2, width / detail.rays), max(2, height / detail.rays))
         val glow: List<Target> = (1..6).map { c.target(max(2, width shr it), max(2, height shr it)) }
 
         fun all() = listOf(scene, lit, haze, mirror, mirrorBack, mirrorHaze, shafts) + glow
     }
 
-    private fun program(vertex: String, fragment: String): Program {
+    private fun figure(care: Sculpt.Care): Shape = Sculpt.figure(care).let { canvas.shape(it.vertices, it.indices, BODY) }
+
+    /** [numbers] are written into the source, so that the driver can unroll the loops that use them. */
+    private fun program(vertex: String, fragment: String, vararg numbers: Pair<String, Int>): Program {
+        val constants = "#version 300 es\n" + numbers.joinToString("") { (name, value) -> "#define $name $value\n" }
+
         fun source(file: String): String {
             val text = shaders.getValue(file)
-            if (text.startsWith("#version")) return text
-            val define = if (file.endsWith(".frag")) "#version 300 es\n#define FRAGMENT\n" else "#version 300 es\n"
+            if (text.startsWith("#version")) return text.replace("#version 300 es\n", constants)
+            val define = if (file.endsWith(".frag")) "$constants#define FRAGMENT\n" else constants
             val performer = if (file in PERFORMER) shaders.getValue("performer.glsl") else ""
             return shaders.getValue("common.glsl").replace("#version 300 es\n", define) + performer + text
         }
-        return canvas.program("$vertex + $fragment", source(vertex), source(fragment))
+        return canvas.program("$vertex + $fragment", source(vertex), source(fragment)).also { programs += it }
     }
 
     /** Room on the graphics card for a costume that changes with every picture. */
@@ -105,16 +130,16 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         snapshot.costume.mane.free()
     }
 
-    fun draw(look: Look, joints: Joints, dress: Costume, time: Double, scale: Double) {
-        val width = (canvas.element.width * scale).roundToInt().coerceAtLeast(64)
-        val height = (canvas.element.height * scale).roundToInt().coerceAtLeast(64)
-        val s = size?.takeIf { it.width == width && it.height == height } ?: run {
+    fun draw(look: Look, joints: Joints, dress: Costume, time: Double, detail: Detail) {
+        val width = (canvas.element.width * detail.scale).roundToInt().coerceAtLeast(64)
+        val height = (canvas.element.height * detail.scale).roundToInt().coerceAtLeast(64)
+        val s = size?.takeIf { it.width == width && it.height == height && it.detail === detail } ?: run {
             // The old ones go first: a small graphics card may not hold both.
             size?.let { old ->
                 canvas.release(*old.all().toTypedArray())
                 canvas.release(old.sharp)
             }
-            Sizes(width, height, canvas).also { size = it }
+            Sizes(width, height, detail, canvas).also { size = it }
         }
         frame++
         val scene = Scene(look, joints, time, width.toDouble() / height)
@@ -129,9 +154,10 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         gl.disable(G.DEPTH_TEST)
         gl.disable(G.BLEND)
         canvas.drawTo(s.haze)
-        hazeOver(scene, scene.view, look.eye, s.scene, STEPS, mirrored = false)
+        hazeOver(if (detail.fine) haze else hazeQuick, scene, scene.view, look.eye, s.scene, mirrored = false)
 
         canvas.drawTo(s.lit)
+        val air = if (detail.fine) air else airQuick
         air.use()
         air.texture("uScene", 0, s.scene.colour)
         air.texture("uDepth", 1, s.scene.depth!!)
@@ -177,6 +203,15 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         val spotColour = Vec3(1.0, .89, .73) * (look.spotPower * 11)
         val glow = Vec3(1.0, .89, .73) * (look.spotPower * .9)
         val cool = Vec3(.34, .52, .92) * (look.cool * .24)
+
+        /** The share of the picture, from the bottom, that the floor reaches. Only there can a reflection be seen. */
+        val floorTop: Double = run {
+            val (left, right) = listOf(-1, 1).map { Mat4.project(view, Vec3(it * Arena.WIDE, 0.0, Arena.EDGE)) }
+            if (left.z <= NEAR || right.z <= NEAR || right.x - left.x < 1e-6) return@run 1.0
+
+            fun at(x: Double) = left.y + (right.y - left.y) * (x - left.x) / (right.x - left.x)
+            (maxOf(at(-1.0), at(1.0)) * .5 + .5).coerceIn(.02, 1.0)
+        }
         val beamFrom = FloatArray(BEAMS * 4)
         val beamDir = FloatArray(BEAMS * 4)
 
@@ -226,7 +261,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
             figureDepth.matrix("uView", scene.spotView)
             figureDepth.matrix("uBones", scene.bones)
             figureDepth["uOffset"] = Vec3.ZERO
-            body.draw()
+            double.draw()
             if (withCoat) {
                 coatDepth.use()
                 coatDepth.matrix("uView", scene.spotView)
@@ -238,7 +273,19 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
     }
 
     private fun reflection(scene: Scene, dress: Costume, s: Sizes) {
+        if (s.detail.bare) {
+            gl.clearColor(0f, 0f, 0f, 0f)
+            for (target in listOf(s.mirror, s.mirrorHaze)) {
+                canvas.drawTo(target)
+                gl.clear(G.COLOR_BUFFER_BIT)
+            }
+            return
+        }
+
+        // The blur reaches a little further than the floor.
+        fun Target.floorOnly() = canvas.only(width, height, scene.floorTop + .02 + BLUR_REACH / height)
         canvas.drawTo(s.mirror)
+        s.mirror.floorOnly()
         everything(scene, dress, scene.mirrored, s.mirror.height, mirrored = true, s = s)
         gl.disable(G.DEPTH_TEST)
         gl.disable(G.BLEND)
@@ -252,8 +299,10 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
             }
         }
         canvas.drawTo(s.mirrorHaze)
+        s.mirrorHaze.floorOnly()
         val eye = scene.look.eye
-        hazeOver(scene, scene.mirrored, Vec3(eye.x, -eye.y, eye.z), s.scene, MIRROR_STEPS, mirrored = true)
+        hazeOver(hazeMirror, scene, scene.mirrored, Vec3(eye.x, -eye.y, eye.z), s.scene, mirrored = true)
+        canvas.everywhere()
     }
 
     private class Pass(val from: Target, val to: Target, val x: Double, val y: Double) {
@@ -275,25 +324,14 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         gl.clearColor(.0030f, .0052f, .0100f, 1f)
         gl.clear(G.COLOR_BUFFER_BIT or G.DEPTH_BUFFER_BIT)
 
-        house.lit(scene)
-        house.matrix("uView", view)
-        house.texture("uRibbon", 0, ribbon)
-        house["uRibbonLight"] = look.ribbon
-        arena.house.draw()
-
-        crowd.lit(scene)
-        crowd.matrix("uView", view)
-        crowd["uCheer"] = look.cheer
-        crowd["uGlow"] = scene.glow
-        arena.crowd.draw()
-
+        // From front to back, so that nothing is worked out behind something that hides it.
         if (look.dancer) {
             figure.lit(scene)
             figure.matrix("uView", view)
             figure.matrix("uBones", scene.bones)
             figure["uOffset"] = Vec3.ZERO
             figure.texture("uBack", 0, back)
-            body.draw()
+            performer(if (mirrored) Sculpt.Care.BLURRED else s.detail.body).draw()
             for ((cloth, shape) in listOf(coat to dress.coat, mane to dress.mane)) {
                 cloth.lit(scene)
                 cloth.matrix("uView", view)
@@ -314,6 +352,16 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
             floor.set("uRing", look.ringX, look.ringRadius, look.ringPower, 0.0)
             arena.floor.draw()
         }
+        crowd.lit(scene)
+        crowd.matrix("uView", view)
+        crowd["uCheer"] = look.cheer
+        crowd["uGlow"] = scene.glow
+        arena.crowd.draw()
+        house.lit(scene)
+        house.matrix("uView", view)
+        house.texture("uRibbon", 0, ribbon)
+        house["uRibbonLight"] = look.ribbon
+        arena.house.draw()
 
         gl.enable(G.BLEND)
         gl.blendFunc(G.ONE, G.ONE)
@@ -328,7 +376,9 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         light["uTint"] = Vec3(1.0, .93, .80) * 7.0
         arena.phones.draw()
 
-        for (ghost in look.ghosts) {
+        // The reflection of a stage full of copies is faint, and the first thing a slow computer can do without.
+        val copies = if (mirrored && !s.detail.fine && look.ghosts.size > CROWD) emptyList() else look.ghosts
+        for (ghost in copies) {
             if (ghost.power < .004) continue
             val at = Vec3(ghost.x - ghost.body.x, ghost.y, ghost.z)
             for (program in listOf(figureGhost, coatGhost)) {
@@ -339,12 +389,12 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
                 program["uGone"] = ghost.gone
             }
             // First only the depth, so that a copy hides its own far side, then the chalk.
-            for (chalk in if (ghost.solid) listOf(false, true) else listOf(true)) {
+            for (chalk in if (ghost.solid && !s.detail.bare) listOf(false, true) else listOf(true)) {
                 gl.colorMask(chalk, chalk, chalk, chalk)
                 gl.depthMask(!chalk)
                 figureGhost.use()
                 figureGhost.matrix("uBones", ghost.body.bones)
-                body.draw()
+                (if (mirrored || !s.detail.fine) blurred else double).draw()
                 coatGhost.use()
                 ghost.body.costume.coat.draw()
                 ghost.body.costume.mane.draw()
@@ -354,7 +404,7 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
             light.use()
             light["uKind"] = 1
             light["uTint"] = Vec3(1.0, .94, .86)
-            arena.dust.draw()
+            if (!s.detail.bare) arena.dust.draw()
             if (look.puffAge < 1) {
                 light["uKind"] = 2
                 light["uTint"] = Vec3(.80, .88, 1.0)
@@ -366,12 +416,11 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         gl.disable(G.BLEND)
     }
 
-    private fun hazeOver(scene: Scene, view: FloatArray, eye: Vec3, depth: Target, steps: Int, mirrored: Boolean) {
+    private fun hazeOver(haze: Program, scene: Scene, view: FloatArray, eye: Vec3, depth: Target, mirrored: Boolean) {
         haze.lit(scene, eye)
         haze.matrix("uInverse", Mat4.inverse(view))
         haze.texture("uDepth", 0, depth.depth!!)
         haze.texture("uNoise", 1, noise, G.TEXTURE_3D)
-        haze["uSteps"] = steps
         haze["uMirrored"] = if (mirrored) 1.0 else 0.0
         haze["uFrame"] = (frame % 32).toDouble()
         haze["uGlow"] = scene.glow
@@ -436,8 +485,12 @@ class Renderer(private val canvas: Canvas, private val shaders: Map<String, Stri
         const val BEAMS = 6
         val PERFORMER = setOf("figure.frag", "coat.frag", "mane.frag")
         const val NOISE = 48
-        const val STEPS = 26
-        const val MIRROR_STEPS = 10
+
+        /** More copies than there are during play. */
+        const val CROWD = 9
+
+        /** Pixels over which the reflection is blurred, upwards. */
+        const val BLUR_REACH = 24.0
         const val NEAR = .3
         const val FAR = 80.0
         val BEAM_COLOUR = Vec3(.42, .62, 1.0)

@@ -22,16 +22,17 @@ vec3 sound(vec3 c) {
 
 void main() {
   float here = distanceAt(vUv);
-  vec2 base = floor(vUv * uHazeSize - 1.5) + .5;
+  vec2 base = floor(vUv * uHazeSize - .5 * float(WIDE - 1)) + .5;
   vec3 sum = vec3(0.);
   float weight = 0.;
-  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+  for (int y = 0; y < WIDE; y++) for (int x = 0; x < WIDE; x++) {
     vec2 at = (base + vec2(x, y)) / uHazeSize;
     vec2 off = (vUv - at) * uHazeSize;
     float w = exp(-dot(off, off) * .42);
-    float apart = abs(distanceAt(at) - here) / (here * .04 + .05);
+    vec4 air = texture(uHaze, at);
+    float apart = abs(air.a - here) / (here * .04 + .05);
     w *= 1. / (1. + apart * apart * 8.) + 1e-4;
-    sum += texture(uHaze, at).rgb * w;
+    sum += air.rgb * w;
     weight += w;
   }
   vec3 haze = sum / weight;
@@ -40,9 +41,9 @@ void main() {
   float soft = smoothstep(9., 17., here);
   if (soft > 0.) {
     float weight2 = 1.;
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < TAPS; i++) {
       float a = float(i) * 2.39996;
-      vec2 at = vUv + vec2(cos(a), sin(a)) * sqrt((float(i) + .6) / 10.) * uBlur * soft;
+      vec2 at = vUv + vec2(cos(a), sin(a)) * sqrt((float(i) + .6) / float(TAPS)) * uBlur * soft;
       float w = smoothstep(8., 10., distanceAt(at));
       scene += min(texture(uScene, at).rgb, vec3(24.)) * w;
       weight2 += w;

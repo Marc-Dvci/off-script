@@ -3,7 +3,6 @@ in vec2 vUv;
 uniform mat4 uInverse;
 uniform sampler2D uDepth;
 uniform sampler3D uNoise;
-uniform int uSteps;
 uniform float uMirrored;
 uniform float uFrame;
 uniform vec3 uGlow;
@@ -54,12 +53,14 @@ void main() {
   vec3 o = uEye;
   vec3 d = normalize(far.xyz / far.w - near.xyz / near.w);
   float end = 60.;
+  float distant = 0.;  // how far away the picture is here, for laying the haze over it
   float begin = 0.;
   if (uMirrored > .5) {
     if (d.y <= 0.) { outColour = vec4(0.); return; }
     begin = max(-o.y / d.y, 0.);
   } else {
     float depth = texture(uDepth, vUv).r;
+    distant = 2. * .3 * 80. / (80. + .3 - (depth * 2. - 1.) * (80. - .3));
     vec4 hit = uInverse * vec4(vec3(vUv, depth) * 2. - 1., 1.);
     end = min(length(hit.xyz / hit.w - o), 60.);
   }
@@ -71,9 +72,9 @@ void main() {
     t0 = max(t0, begin);
     t1 = min(t1, end);
     if (t1 > t0) {
-      float span = (t1 - t0) / float(uSteps);
+      float span = (t1 - t0) / float(STEPS);
       float got = 0.;
-      for (int i = 0; i < uSteps; i++) {
+      for (int i = 0; i < STEPS; i++) {
         vec3 p = o + d * (t0 + (float(i) + jitter) * span);
         float along = dot(p - uSpotFrom, uSpotDir);
         float wide = along * uSpotSpread;
@@ -89,9 +90,9 @@ void main() {
     t0 = max(t0, begin);
     t1 = min(t1, end);
     if (t1 <= t0) continue;
-    float span = (t1 - t0) / 7.;
+    float span = (t1 - t0) / float(BEAM_STEPS);
     float got = 0.;
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < BEAM_STEPS; i++) {
       vec3 p = o + d * (t0 + (float(i) + jitter) * span);
       float along = dot(p - uBeamFrom[b].xyz, uBeamDir[b].xyz);
       if (p.y < 0. && uMirrored < .5) continue;
@@ -113,5 +114,5 @@ void main() {
   }
   sum += uGlow * exp(-away * 3.0) * .022 * (1. - exp(-end * .05));
   sum += HAZE * .55 * (1. - exp(-end * .05)) * (.7 + .6 * texture(uNoise, vec3(vUv * vec2(1.3, .8), uTime * .008)).r);
-  outColour = vec4(sum, 1.);
+  outColour = vec4(sum, distant);
 }

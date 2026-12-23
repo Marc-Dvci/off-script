@@ -22,6 +22,7 @@ import offscript.stage.page.Signature
 import offscript.stage.page.add
 import offscript.stage.scene.Director
 import offscript.stage.scene.Lettering
+import offscript.stage.scene.Pace
 import offscript.stage.scene.Renderer
 import offscript.stage.sound.Sound
 import org.w3c.dom.HTMLAnchorElement
@@ -62,9 +63,8 @@ class App(
     private val doors: HTMLElement
     private val beats = mutableListOf<offscript.core.Beat>()
     private var newest: String? = null
-    private var scale = 1.0
-    private var slow = 0
-    private var frames = 0
+    private val pace = Pace()
+    private var sharpness = 1.0
     private var pad = BooleanArray(3)
     private var quiet = 0.0
     private val understudy = Dice(options.get("understudy")?.toIntOrNull() ?: 0)
@@ -241,11 +241,13 @@ class App(
 
     private fun resize() {
         val ratio = min(window.devicePixelRatio, 2.0)
+        val share = pace.detail.screen
+        sharpness = share
         val width = place.clientWidth * ratio
         val height = place.clientHeight * ratio
         val shrink = min(1.0, sqrt(MOST_PIXELS / (width * height)))
-        element.width = (width * shrink).toInt().coerceAtLeast(16)
-        element.height = (height * shrink).toInt().coerceAtLeast(16)
+        element.width = (width * shrink * share).toInt().coerceAtLeast(16)
+        element.height = (height * shrink * share).toInt().coerceAtLeast(16)
     }
 
     fun advance(seconds: Double) {
@@ -265,7 +267,9 @@ class App(
         val seen = director.scene == Director.Scene.HOUSE && !last.open && quiet < 6 && options.get("booth") == null
         doors.classList.toggle("on", seen)
         // The last page covers the stage: nothing to draw behind it.
-        if (director.scene != Director.Scene.LAST_PAGE) director.draw(scale)
+        pace.crowded = director.scene == Director.Scene.INTERVAL
+        if (pace.detail.screen != sharpness) resize()
+        if (director.scene != Director.Scene.LAST_PAGE) director.draw(pace.detail)
     }
 
     /** Plays by itself, to leave the booth running overnight or to test it. */
@@ -281,6 +285,7 @@ class App(
     }
 
     fun run() {
+        rehearse()
         var before = window.performance.now()
 
         fun next(now: Double) {
@@ -291,29 +296,27 @@ class App(
             readPad()
             advance(seconds.coerceIn(0.0, .1))
             draw()
-            watch(seconds)
+            pace.watch(seconds, playing = last.open || director.scene != Director.Scene.HOUSE)
             window.requestAnimationFrame(::next)
         }
         window.requestAnimationFrame(::next)
         awake()
     }
 
-    /** Draws fewer pixels when the computer cannot keep up, so that the keys always answer at once. */
-    private fun watch(seconds: Double) {
-        // A gap this long is a hidden window, not a slow picture.
-        if (seconds > HIDDEN) return
-        frames++
-        if (seconds > 1 / 48.0) slow++
-        // Far too slow is clear after a few pictures; a little too slow takes a second to be sure of.
-        val hopeless = seconds > .1 && slow >= 5
-        if (hopeless || slow > 24) {
-            scale = (scale - if (hopeless) .25 else .15).coerceAtLeast(LEAST)
-            frames = 0
-            slow = 0
-        } else if (frames >= 60) {
-            frames = 0
-            slow = 0
+    /** Draws a few pictures nobody sees, so that the driver is ready for the first key, and measures how long one takes. */
+    private fun rehearse() {
+        val start = window.performance.now()
+        var shortest = Double.MAX_VALUE
+        var pictures = 0
+        // A graphics card that was asleep needs some of them to wake up.
+        while (pictures < 3 || (shortest > 8 && pictures < 12 && window.performance.now() - start < 350)) {
+            val from = window.performance.now()
+            draw()
+            canvas.finish()
+            shortest = min(shortest, window.performance.now() - from)
+            pictures++
         }
+        pace.start(shortest)
     }
 
     private fun awake() {
@@ -343,7 +346,8 @@ class App(
         }
         hand.way = { way: Int -> director.way = way }
         hand.scene = { if (last.open) "LAST_PAGE" else director.scene.name }
-        hand.scale = { scale }
+        hand.scale = { pace.detail.share }
+        hand.hold = { rung: Int -> pace.hold(rung) }
         hand.waiting = { director.waiting }
         hand.signed = { keeper.ledger.board.credits.size }
         return hand
@@ -355,11 +359,6 @@ class App(
         /** Seconds a window can be hidden in the middle of a run. */
         const val AWAY = 12.0
 
-        /** Seconds after which a missing picture means that nobody can see the window. */
-        const val HIDDEN = 2.0
-
-        /** The smallest share of the pixels across that still looks like the show. */
-        const val LEAST = .35
         val KEYS = mapOf(
             "arrowleft" to Mark.LEFT, "a" to Mark.LEFT, "1" to Mark.LEFT,
             "arrowdown" to Mark.MIDDLE, "arrowup" to Mark.MIDDLE, "s" to Mark.MIDDLE, "w" to Mark.MIDDLE, "2" to Mark.MIDDLE, " " to Mark.MIDDLE,

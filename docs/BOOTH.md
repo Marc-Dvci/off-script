@@ -2,7 +2,7 @@
 
 ## What you need
 
-- A computer with a graphics card, and Java 17 or newer
+- A computer with Java 17 or newer. The graphics chip built into a recent processor is enough: the game finds the detail that keeps it fluid
 - A screen, a keyboard or three arcade buttons that send `←` `↓` `→`, or a gamepad
 - A second screen that faces the line
 

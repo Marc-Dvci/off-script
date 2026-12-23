@@ -23,7 +23,7 @@ class Arena(canvas: Canvas) {
 
     init {
         val stage = Builder()
-        stage.quad(Vec3(-16.0, 0.0, 9.0), Vec3(16.0, 0.0, 9.0), Vec3(16.0, 0.0, EDGE), Vec3(-16.0, 0.0, EDGE), 0.0)
+        stage.quad(Vec3(-WIDE, 0.0, 9.0), Vec3(WIDE, 0.0, 9.0), Vec3(WIDE, 0.0, EDGE), Vec3(-WIDE, 0.0, EDGE), 0.0)
         floor = stage.shape(canvas)
 
         val b = Builder()
@@ -132,7 +132,10 @@ class Arena(canvas: Canvas) {
 
     companion object {
         private const val CENTRE = 4.0
-        private const val EDGE = -3.6
+
+        /** The stage: half its width, and where it ends towards the house. */
+        const val WIDE = 16.0
+        const val EDGE = -3.6
         private const val RIBBON_LOW = 6.75
         private const val RIBBON_HIGH = 8.35
 

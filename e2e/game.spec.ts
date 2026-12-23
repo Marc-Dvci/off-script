@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { begin, finish, open, play, scene, test, tick } from './show'
 
 test('a run goes from the title to the board and back to the title', async ({ page }) => {
@@ -185,14 +185,40 @@ for (const [computer, sound] of [
   })
 }
 
-test('a computer that cannot keep up gets fewer pixels, soon', async ({ page }) => {
-  // Every picture arrives a quarter of a second late.
-  await page.addInitScript(() => {
-    window.requestAnimationFrame = run => window.setTimeout(() => run(performance.now()), 250)
-  })
+/** The browser's clock for pictures, moved by hand: each one says that it came `pace.late` milliseconds after the one before. */
+const byHand = (late: number) => `window.pace = { late: ${late}, shown: 0 }; let now = 0
+  window.requestAnimationFrame = run => window.setTimeout(() => { now = Math.max(now, performance.now()) + pace.late; pace.shown++; run(now) }, 0)`
+type Pace = { pace: { late: number; shown: number } }
+const scale = (page: Page) => page.evaluate(() => window.offScript.scale())
+
+/** Lets [count] pictures come, [late] milliseconds apart. */
+async function pictures(page: Page, count: number, late: number) {
+  const until = await page.evaluate(([n, ms]) => { const { pace } = window as unknown as Pace; pace.late = ms; return pace.shown + n }, [count, late])
+  await expect.poll(() => page.evaluate(() => (window as unknown as Pace).pace.shown), { timeout: 120_000 }).toBeGreaterThan(until)
+}
+
+test('a computer that cannot keep up gets fewer pixels, soon, and more of them when it can', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 200 })
+  await page.addInitScript(byHand(250))
   await page.goto('/?sound=off')
   await page.waitForFunction(() => window.offScript !== undefined)
-  await expect.poll(() => page.evaluate(() => window.offScript.scale()), { timeout: 15_000 }).toBeLessThan(.6)
+  await expect.poll(() => scale(page), { timeout: 15_000 }).toBeLessThan(.6)
+  await pictures(page, 30, 250)
+  const least = await scale(page)
+  await pictures(page, 400, 20)
+  expect(await scale(page)).toBeGreaterThan(least)
+})
+
+test('a browser that saves the battery with 30 pictures a second keeps its sharpness', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 200 })
+  await page.addInitScript(byHand(16))
+  await page.goto('/?sound=off')
+  await page.waitForFunction(() => window.offScript !== undefined)
+  await pictures(page, 20, 16)
+  const before = await scale(page)
+  // It tries fewer pixels, sees that they change nothing, and goes back.
+  await pictures(page, 150, 1000 / 30)
+  expect(await scale(page)).toBeGreaterThanOrEqual(before)
 })
 
 test('the game opens without a network after the first visit', async ({ page, context }) => {

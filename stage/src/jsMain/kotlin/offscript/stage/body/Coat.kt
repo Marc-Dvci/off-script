@@ -19,7 +19,16 @@ class Coat {
     private val now = DoubleArray(count * 3)
     private val last = DoubleArray(count * 3)
     private val rest = Array(count) { hanging(it / (COLUMNS * ROWS), it % COLUMNS, (it / COLUMNS) % ROWS) }
-    private val links = mutableListOf<Link>()
+
+    /** The threads between points, as plain numbers: this runs thousands of times for every picture. */
+    private val from: IntArray
+    private val to: IntArray
+    private val long: DoubleArray
+    private val pullFrom: DoubleArray
+    private val pullTo: DoubleArray
+
+    /** The points that are not sewn to the waist. */
+    private val free = (0 until count).filter { (it / COLUMNS) % ROWS >= PINNED }.toIntArray()
     private var settled = false
     private var lastStep = STEP
 
@@ -29,36 +38,42 @@ class Coat {
     /** The cloth is drawn twice as fine as it is worked out, on a smooth curve through the points. */
     private val fine = DoubleArray(PANELS * FINE_ROWS * FINE_COLUMNS * 3)
 
+    private val side = DoubleArray(3)
+
     /** Position and normal of every point, for the graphics card. */
     val vertices = FloatArray(PANELS * FINE_ROWS * FINE_COLUMNS * STRIDE)
     val indices: IntArray = triangles()
 
-    private class Link(val a: Int, val b: Int, val length: Double, val give: Double)
+    private class Link(val a: Int, val b: Int, val length: Double, val give: Double) {
+        val pinned = (a / COLUMNS) % ROWS < PINNED
+    }
 
     init {
+        val links = mutableListOf<Link>()
         for (panel in 0 until PANELS) {
             for (row in 0 until ROWS) {
                 for (column in 0 until COLUMNS) {
-                    link(panel, row, column, 0, 1, 1.0)
-                    link(panel, row, column, 1, 0, 1.0)
-                    link(panel, row, column, 1, 1, .5)
-                    link(panel, row, column, 1, -1, .5)
-                    link(panel, row, column, 0, 2, .25)
-                    link(panel, row, column, 2, 0, .25)
+                    for ((down, across, give) in WEAVE) link(panel, row, column, down, across, give)?.let { links += it }
                 }
             }
         }
+        from = IntArray(links.size) { links[it].a * 3 }
+        to = IntArray(links.size) { links[it].b * 3 }
+        long = DoubleArray(links.size) { links[it].length }
+        // A pinned point does not give way, so its neighbour does all of it.
+        pullFrom = DoubleArray(links.size) { if (links[it].pinned) 0.0 else links[it].give * .5 }
+        pullTo = DoubleArray(links.size) { links[it].give * if (links[it].pinned) 1.0 else .5 }
     }
 
     private fun id(panel: Int, row: Int, column: Int) = (panel * ROWS + row) * COLUMNS + column
 
-    private fun link(panel: Int, row: Int, column: Int, down: Int, across: Int, give: Double) {
+    private fun link(panel: Int, row: Int, column: Int, down: Int, across: Int, give: Double): Link? {
         val r = row + down
         val c = column + across
-        if (r >= ROWS || c !in 0 until COLUMNS || r < PINNED) return
+        if (r >= ROWS || c !in 0 until COLUMNS || r < PINNED) return null
         val a = id(panel, row, column)
         val b = id(panel, r, c)
-        links += Link(a, b, (rest[a] - rest[b]).length, give)
+        return Link(a, b, (rest[a] - rest[b]).length, give)
     }
 
     /** Where a point hangs, from the pelvis, when nothing moves. */
@@ -78,7 +93,8 @@ class Coat {
         settled = false
     }
 
-    fun step(joints: Joints, seconds: Double) {
+    /** Moves the cloth on. A step that nobody sees needs no surface to draw. */
+    fun step(joints: Joints, seconds: Double, seen: Boolean = true) {
         // Two pictures at almost the same moment: nothing has had time to move.
         if (settled && seconds < SHORTEST) return
         val pelvis = joints.frames[Bone.PELVIS.ordinal]
@@ -91,11 +107,17 @@ class Coat {
         val dt = seconds / steps
         repeat(steps) { move(joints, pelvis, dt) }
         // Should the sums ever run away, the coat hangs straight again. A booth runs all day.
-        if (now.any { !it.isFinite() || abs(it) > FARTHEST }) {
+        if (!sane()) {
             settled = false
             return step(joints, 0.0)
         }
-        shade()
+        if (seen) shade()
+    }
+
+    /** Also false for a value that is not a number. */
+    private fun sane(): Boolean {
+        for (value in now) if (!(abs(value) <= FARTHEST)) return false
+        return true
     }
 
     private fun move(joints: Joints, pelvis: Frame, dt: Double) {
@@ -136,9 +158,7 @@ class Coat {
             last[o + 1] = y
             last[o + 2] = z
         }
-        repeat(PASSES) {
-            for (link in links) hold(link)
-        }
+        repeat(PASSES) { hold() }
         for (bone in LEGS) {
             val thigh = bone == Bone.THIGH_L || bone == Bone.THIGH_R
             outside(joints.frames[bone.ordinal], if (thigh) Build.THIGH else Build.SHIN, if (thigh) .097 else .066, pelvis)
@@ -146,44 +166,50 @@ class Coat {
         outsideHips(pelvis)
     }
 
-    private fun hold(link: Link) {
-        val a = link.a * 3
-        val b = link.b * 3
-        val dx = now[b] - now[a]
-        val dy = now[b + 1] - now[a + 1]
-        val dz = now[b + 2] - now[a + 2]
-        val length = sqrt(dx * dx + dy * dy + dz * dz)
-        if (length < 1e-9) return
-        val aPinned = (link.a / COLUMNS) % ROWS < PINNED
-        val pull = (length - link.length) / length * link.give * if (aPinned) 1.0 else .5
-        if (!aPinned) {
-            now[a] += dx * pull
-            now[a + 1] += dy * pull
-            now[a + 2] += dz * pull
+    /** Pulls every two neighbours back to the length of the thread between them. */
+    private fun hold() {
+        val now = now
+        for (i in from.indices) {
+            val a = from[i]
+            val b = to[i]
+            val dx = now[b] - now[a]
+            val dy = now[b + 1] - now[a + 1]
+            val dz = now[b + 2] - now[a + 2]
+            val length = sqrt(dx * dx + dy * dy + dz * dz)
+            if (length < 1e-9) continue
+            val stretch = (length - long[i]) / length
+            val mine = stretch * pullFrom[i]
+            val yours = stretch * pullTo[i]
+            now[a] += dx * mine
+            now[a + 1] += dy * mine
+            now[a + 2] += dz * mine
+            now[b] -= dx * yours
+            now[b + 1] -= dy * yours
+            now[b + 2] -= dz * yours
         }
-        now[b] -= dx * pull
-        now[b + 1] -= dy * pull
-        now[b + 2] -= dz * pull
     }
 
     /** Pushes the cloth out of a leg, and keeps the back of the coat from slipping between the legs. */
     private fun outside(bone: Frame, length: Double, radius: Double, pelvis: Frame) {
-        val back = pelvis.back
-        val a = bone.origin
-        val u = bone.up
-        for (i in 0 until count) {
-            if ((i / COLUMNS) % ROWS < PINNED) continue
+        val now = now
+        val (bx, by, bz) = pelvis.back
+        val (rx, ry, rz) = pelvis.right
+        val (ax, ay, az) = bone.origin
+        val (ux, uy, uz) = bone.up
+        val square = radius * radius
+        for (i in free) {
             val o = i * 3
-            val x = now[o] - a.x
-            val y = now[o + 1] - a.y
-            val z = now[o + 2] - a.z
-            val along = minOf(length, maxOf(-.05, x * u.x + y * u.y + z * u.z))
-            val gx = x - u.x * along
-            val gy = y - u.y * along
-            val gz = z - u.z * along
+            val x = now[o] - ax
+            val y = now[o + 1] - ay
+            val z = now[o + 2] - az
+            val along = minOf(length, maxOf(-.05, x * ux + y * uy + z * uz))
+            val gx = x - ux * along
+            val gy = y - uy * along
+            val gz = z - uz * along
             val far = gx * gx + gy * gy + gz * gz
-            val behind = gx * back.x + gy * back.y + gz * back.z
-            if (far < radius * radius * 2.6 && behind < radius * .4) {
+            if (far >= square * 2.6) continue
+            val behind = gx * bx + gy * by + gz * bz
+            if (behind < radius * .4) {
                 // Cloth that a fast turn has swept in front of a leg slides off it to the outside.
                 val aside = if (behind > 0) {
                     0.0
@@ -192,11 +218,11 @@ class Coat {
                 } else {
                     SLIDE
                 }
-                now[o] += back.x * NUDGE + pelvis.right.x * aside
-                now[o + 1] += back.y * NUDGE + pelvis.right.y * aside
-                now[o + 2] += back.z * NUDGE + pelvis.right.z * aside
+                now[o] += bx * NUDGE + rx * aside
+                now[o + 1] += by * NUDGE + ry * aside
+                now[o + 2] += bz * NUDGE + rz * aside
             }
-            if (far >= radius * radius) continue
+            if (far >= square) continue
             val push = radius / sqrt(maxOf(far, 1e-10)) - 1
             now[o] += gx * push
             now[o + 1] += gy * push
@@ -206,8 +232,7 @@ class Coat {
 
     /** Pushes the cloth out of the hips, and keeps it above the floor. */
     private fun outsideHips(pelvis: Frame) {
-        for (i in 0 until count) {
-            if ((i / COLUMNS) % ROWS < PINNED) continue
+        for (i in free) {
             val o = i * 3
             val x = now[o] - pelvis.origin.x
             val y = now[o + 1] - pelvis.origin.y
@@ -230,12 +255,33 @@ class Coat {
         for (panel in 0 until PANELS) {
             for (row in 0 until ROWS) {
                 for (column in 0 until COLUMNS) {
-                    val across = load(now, id(panel, row, minOf(column + 1, COLUMNS - 1))) - load(now, id(panel, row, maxOf(column - 1, 0)))
-                    val down = load(now, id(panel, minOf(row + 1, ROWS - 1), column)) - load(now, id(panel, maxOf(row - 1, 0), column))
-                    store(facing, id(panel, row, column), (across cross down).normalized())
+                    normal(
+                        now, id(panel, row, maxOf(column - 1, 0)), id(panel, row, minOf(column + 1, COLUMNS - 1)),
+                        id(panel, maxOf(row - 1, 0), column), id(panel, minOf(row + 1, ROWS - 1), column), 1.0,
+                        facing, id(panel, row, column) * 3,
+                    )
                 }
             }
         }
+    }
+
+    /** Which way the cloth faces between four neighbours, written into [out]: across is [left] to [right], down is [over] to [under]. */
+    private fun normal(at: DoubleArray, left: Int, right: Int, over: Int, under: Int, side: Double, out: DoubleArray, o: Int) {
+        val ax = at[right * 3] - at[left * 3]
+        val ay = at[right * 3 + 1] - at[left * 3 + 1]
+        val az = at[right * 3 + 2] - at[left * 3 + 2]
+        val dx = at[under * 3] - at[over * 3]
+        val dy = at[under * 3 + 1] - at[over * 3 + 1]
+        val dz = at[under * 3 + 2] - at[over * 3 + 2]
+        val x = ay * dz - az * dy
+        val y = az * dx - ax * dz
+        val z = ax * dy - ay * dx
+        val length = sqrt(x * x + y * y + z * z)
+        val flat = length < 1e-9
+        val one = if (flat) 0.0 else side / length
+        out[o] = x * one
+        out[o + 1] = if (flat) side else y * one
+        out[o + 2] = z * one
     }
 
     /** A smooth curve through four values, half way between the middle two. */
@@ -277,16 +323,16 @@ class Coat {
             for (row in 0 until FINE_ROWS) {
                 for (column in 0 until FINE_COLUMNS) {
                     val i = fineId(panel, row, column)
-                    val across = load(fine, fineId(panel, row, minOf(column + 1, FINE_COLUMNS - 1))) - load(fine, fineId(panel, row, maxOf(column - 1, 0)))
-                    val down = load(fine, fineId(panel, minOf(row + 1, FINE_ROWS - 1), column)) - load(fine, fineId(panel, maxOf(row - 1, 0), column))
-                    val normal = (across cross down).normalized() * if (panel == 0) 1.0 else -1.0
+                    normal(
+                        fine, fineId(panel, row, maxOf(column - 1, 0)), fineId(panel, row, minOf(column + 1, FINE_COLUMNS - 1)),
+                        fineId(panel, maxOf(row - 1, 0), column), fineId(panel, minOf(row + 1, FINE_ROWS - 1), column), if (panel == 0) 1.0 else -1.0,
+                        side, 0,
+                    )
                     val o = i * STRIDE
-                    vertices[o] = fine[i * 3].toFloat()
-                    vertices[o + 1] = fine[i * 3 + 1].toFloat()
-                    vertices[o + 2] = fine[i * 3 + 2].toFloat()
-                    vertices[o + 3] = normal.x.toFloat()
-                    vertices[o + 4] = normal.y.toFloat()
-                    vertices[o + 5] = normal.z.toFloat()
+                    for (k in 0..2) {
+                        vertices[o + k] = fine[i * 3 + k].toFloat()
+                        vertices[o + 3 + k] = side[k].toFloat()
+                    }
                     vertices[o + 6] = (row / (FINE_ROWS - 1f))
                     vertices[o + 7] = (column / (FINE_COLUMNS - 1f))
                 }
@@ -345,6 +391,7 @@ class Coat {
         private const val NUDGE = .0016
         private const val SLIDE = .0030
         private const val GRAVITY = 9.8
+        private val WEAVE = listOf(Triple(0, 1, 1.0), Triple(1, 0, 1.0), Triple(1, 1, .5), Triple(1, -1, .5), Triple(0, 2, .25), Triple(2, 0, .25))
         private val LEGS = listOf(Bone.THIGH_L, Bone.THIGH_R, Bone.SHIN_L, Bone.SHIN_R)
     }
 }

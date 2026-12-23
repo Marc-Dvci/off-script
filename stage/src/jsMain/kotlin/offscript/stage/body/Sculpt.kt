@@ -37,11 +37,21 @@ object Sculpt {
 
     private fun at(bone: Bone, x: Double, y: Double, z: Double) = bind[bone.ordinal].point(Vec3(x, y, z))
 
-    fun figure(): Mesh = join(listOf(jacket(), trousers(), shoes(), head(), headset(), hands()).flatten())
+    /** How finely to model: the performer in person, a copy in the air or a shadow, or a blurred reflection. */
+    enum class Care { FULL, COPY, BLURRED }
+
+    fun figure(care: Care): Mesh = join(listOf(jacket(care), trousers(care), shoes(care), head(care), headset(care), hands(care)).flatten())
+
+    /** The size of a triangle, in metres. */
+    private fun size(care: Care, full: Double, copy: Double, blurred: Double) = when (care) {
+        Care.FULL -> full
+        Care.COPY -> copy
+        Care.BLURRED -> blurred
+    }
 
     // ---------------------------------------------------------------- clothes
 
-    private fun jacket(): List<Mesh> {
+    private fun jacket(care: Care): List<Mesh> {
         val chest = bind[Bone.CHEST.ordinal].origin.y
         val hip = Build.HIP_HEIGHT
         val body = mutableListOf(
@@ -70,10 +80,13 @@ object Sculpt {
         val bones = listOf(0, 1, 2, 4, 5, 7, 8)
         val low = Vec3(-.62, .98, -.16)
         val high = Vec3(.62, 1.64, .16)
-        return listOf(wrap(Cloth.JACKET, body, .0115, low, high, bones), wrap(Cloth.SATIN, trims, .0066, low, high, bones))
+        return listOf(
+            wrap(Cloth.JACKET, body, size(care, .0115, .0210, .0320), low, high, bones),
+            wrap(Cloth.SATIN, trims, size(care, .0066, .0100, .0110), low, high, bones),
+        )
     }
 
-    private fun trousers(): List<Mesh> {
+    private fun trousers(care: Care): List<Mesh> {
         val hip = Build.HIP_HEIGHT
         val seat = listOf(
             Part(.05, ellipsoid(Vec3(0.0, hip + .010, .004), Vec3(.128, .100, .090))),
@@ -93,11 +106,11 @@ object Sculpt {
             val from = Vec3(if (side < 0) -.21 else -.012, .06, -.24)
             val to = Vec3(if (side < 0) .012 else .21, 1.075, .13)
             val bones = listOf(0, thigh.ordinal, shin.ordinal)
-            wrap(Cloth.TROUSERS, leg, .0115, from, to, bones)
+            wrap(Cloth.TROUSERS, leg, size(care, .0115, .0210, .0320), from, to, bones)
         }
     }
 
-    private fun shoes(): List<Mesh> = sides.flatMap { side ->
+    private fun shoes(care: Care): List<Mesh> = sides.flatMap { side ->
         val foot = if (side < 0) Bone.FOOT_L else Bone.FOOT_R
         val upper = listOf(
             Part(.02, cone(at(foot, 0.0, .030, .008), at(foot, 0.0, -.020, .012), .0350, .0360)),
@@ -112,7 +125,11 @@ object Sculpt {
         val x = at(foot, 0.0, 0.0, 0.0).x
         val low = Vec3(x - .07, -.02, -.20)
         val high = Vec3(x + .07, .16, .10)
-        listOf(wrap(Cloth.SHOE, upper, .0075, low, high, listOf(foot.ordinal)), wrap(Cloth.SOLE, sole, .0065, low, high, listOf(foot.ordinal)))
+        val only = listOf(foot.ordinal)
+        listOf(
+            wrap(Cloth.SHOE, upper, size(care, .0075, .0140, .0200), low, high, only),
+            wrap(Cloth.SOLE, sole, size(care, .0065, .0130, .0180), low, high, only),
+        )
     }
 
     // ---------------------------------------------------------------- head
@@ -122,7 +139,7 @@ object Sculpt {
 
     private fun onHead(x: Double, y: Double, z: Double) = head + Vec3(x, y, z)
 
-    private fun head(): List<Mesh> {
+    private fun head(care: Care): List<Mesh> {
         val face = mutableListOf(
             Part(.02, cone(at(Bone.CHEST, 0.0, .17, .016), at(Bone.HEAD, 0.0, .050, .012), .0470, .0425)),
             Part(.03, ellipsoid(onHead(0.0, .030, .012), Vec3(.0735, .0860, .0900))),
@@ -167,6 +184,12 @@ object Sculpt {
         val high = Vec3(.115, 1.94, .175)
         val bones = listOf(Bone.CHEST.ordinal, Bone.HEAD.ordinal)
         val only = listOf(Bone.HEAD.ordinal)
+        if (care != Care.FULL) {
+            return listOf(
+                wrap(Cloth.SKIN, face, size(care, .0, .0120, .0170), low, high, bones), wrap(Cloth.HAIR, hair, size(care, .0, .0140, .0200), low, high, only),
+                wrap(Cloth.SATIN, tie, .0090, onHead(-.04, .06, .08), onHead(.04, .14, .15), only),
+            )
+        }
         return listOf(
             wrap(Cloth.SKIN, face, .0058, low, high, bones),
             wrap(Cloth.LIPS, lips, .0030, onHead(-.03, -.07, -.10), onHead(.03, -.03, -.07), only),
@@ -176,7 +199,7 @@ object Sculpt {
         )
     }
 
-    private fun headset(): List<Mesh> {
+    private fun headset(care: Care): List<Mesh> {
         val shell = mutableListOf(Part(.006, band(onHead(0.0, .022, .006), .1235, .0110, .0170)))
         val lamps = mutableListOf<Part>()
         val pads = mutableListOf<Part>()
@@ -194,13 +217,13 @@ object Sculpt {
         val high = onHead(.150, .175, .070)
         val only = listOf(Bone.HEAD.ordinal)
         return listOf(
-            wrap(Cloth.HEADSET, shell, .0060, low, high, only),
-            wrap(Cloth.SATIN, pads, .0065, low, high, only),
-            wrap(Cloth.LAMP, lamps, .0034, low, high, only),
+            wrap(Cloth.HEADSET, shell, size(care, .0060, .0090, .0100), low, high, only),
+            wrap(Cloth.SATIN, pads, size(care, .0065, .0120, .0130), low, high, only),
+            wrap(Cloth.LAMP, lamps, size(care, .0034, .0046, .0046), low, high, only),
         )
     }
 
-    private fun hands(): List<Mesh> = listOf(Bone.HAND_L, Bone.HAND_R).map { hand ->
+    private fun hands(care: Care): List<Mesh> = listOf(Bone.HAND_L, Bone.HAND_R).map { hand ->
         val side = if (hand == Bone.HAND_L) 1.0 else -1.0
         val fingers = listOf(-.026 to .074, -.0085 to .086, .0085 to .082, .0240 to .066).map { (across, length) ->
             val root = at(hand, .004 * side, .078, across)
@@ -221,7 +244,7 @@ object Sculpt {
         val tip = at(hand, 0.0, .17, 0.0)
         val low = Vec3(min(wrist.x, tip.x) - .05, min(wrist.y, tip.y) - .04, -.10)
         val high = Vec3(max(wrist.x, tip.x) + .05, max(wrist.y, tip.y) + .05, .06)
-        wrap(Cloth.SKIN, palm + fingers, .0056, low, high, listOf(hand.ordinal - 1, hand.ordinal))
+        wrap(Cloth.SKIN, palm + fingers, size(care, .0056, .0090, .0125), low, high, listOf(hand.ordinal - 1, hand.ordinal))
     }
 
     // ---------------------------------------------------------------- solids
@@ -326,10 +349,12 @@ object Sculpt {
         return Mesh(vertices, indices)
     }
 
-    private fun melted(parts: List<Part>): Solid {
-        val solid = parts.filter { !it.hollow }
-        val hollow = parts.filter { it.hollow }
-        return { x, y, z ->
+    /** Solids that melt into each other. */
+    private class Melt(parts: List<Part>) {
+        private val solid = parts.filter { !it.hollow }.toTypedArray()
+        private val hollow = parts.filter { it.hollow }.toTypedArray()
+
+        fun at(x: Double, y: Double, z: Double): Double {
             var d = 1e3
             for (part in solid) {
                 val e = part.solid(x, y, z)
@@ -341,7 +366,16 @@ object Sculpt {
                 val h = max(0.0, part.blend - abs(d - e)) / part.blend
                 d = max(d, e) + h * h * part.blend * .25
             }
-            d
+            return d
+        }
+
+        /** The parts that can matter within [reach] of a point. An elbow has no say in the shape of a knee. */
+        fun near(x: Double, y: Double, z: Double, reach: Double): Melt {
+            val nearest = solid.minOf { it.solid(x, y, z) }
+
+            // Both distances can change by the reach, and an ellipsoid's is only roughly a distance.
+            fun counts(part: Part, gap: Double) = gap < part.blend * 1.5 + reach * 3.2
+            return Melt(solid.filter { counts(it, it.solid(x, y, z) - nearest) } + hollow.filter { counts(it, nearest + it.solid(x, y, z)) })
         }
     }
 
@@ -351,20 +385,28 @@ object Sculpt {
         val ny = ((high.y - low.y) / cell).toInt() + 2
         val nz = ((high.z - low.z) / cell).toInt() + 2
         val field = FloatArray(nx * ny * nz) { FAR }
-        val distance = melted(parts)
+        val all = Melt(parts)
+        val across = (nx + BLOCK - 1) / BLOCK
+        val up = (ny + BLOCK - 1) / BLOCK
+        val blocks = arrayOfNulls<Melt>(across * up * ((nz + BLOCK - 1) / BLOCK))
         val near = mutableListOf<Int>()
         for (bz in 0 until nz step BLOCK) {
             for (by in 0 until ny step BLOCK) {
                 for (bx in 0 until nx step BLOCK) {
                     val half = BLOCK / 2.0
-                    val middle = distance(low.x + (bx + half) * cell, low.y + (by + half) * cell, low.z + (bz + half) * cell)
+                    val mx = low.x + (bx + half) * cell
+                    val my = low.y + (by + half) * cell
+                    val mz = low.z + (bz + half) * cell
+                    val middle = all.at(mx, my, mz)
                     val close = abs(middle) <= BLOCK * cell * 1.05
                     if (!close && middle > 0) continue
+                    val here = if (close) all.near(mx, my, mz, BLOCK * cell) else all
+                    blocks[(bz / BLOCK * up + by / BLOCK) * across + bx / BLOCK] = here
                     for (z in bz until min(bz + BLOCK, nz)) {
                         for (y in by until min(by + BLOCK, ny)) {
                             for (x in bx until min(bx + BLOCK, nx)) {
                                 val i = (z * ny + y) * nx + x
-                                field[i] = if (close) distance(low.x + x * cell, low.y + y * cell, low.z + z * cell).toFloat() else -FAR
+                                field[i] = if (close) here.at(low.x + x * cell, low.y + y * cell, low.z + z * cell).toFloat() else -FAR
                                 if (close) near += i
                             }
                         }
@@ -375,6 +417,7 @@ object Sculpt {
 
         val index = IntArray(nx * ny * nz) { -1 }
         val points = mutableListOf<Vec3>()
+        val shapes = mutableListOf<Melt>()
         for (here in near) {
             val x = here % nx
             val y = here / nx % ny
@@ -398,6 +441,7 @@ object Sculpt {
             }
             if (crossings == 0) continue
             index[here] = points.size
+            shapes += blocks[(z / BLOCK * up + y / BLOCK) * across + x / BLOCK] ?: all
             points += Vec3(low.x + (x + sx / crossings) * cell, low.y + (y + sy / crossings) * cell, low.z + (z + sz / crossings) * cell)
         }
         val triangles = mutableListOf<Int>()
@@ -435,9 +479,10 @@ object Sculpt {
         val out = FloatArray(points.size * Mesh.STRIDE)
         val e = cell * .55
         points.forEachIndexed { i, p ->
-            var nxx = distance(p.x + e, p.y, p.z) - distance(p.x - e, p.y, p.z)
-            var nyy = distance(p.x, p.y + e, p.z) - distance(p.x, p.y - e, p.z)
-            var nzz = distance(p.x, p.y, p.z + e) - distance(p.x, p.y, p.z - e)
+            val shape = shapes[i]
+            var nxx = shape.at(p.x + e, p.y, p.z) - shape.at(p.x - e, p.y, p.z)
+            var nyy = shape.at(p.x, p.y + e, p.z) - shape.at(p.x, p.y - e, p.z)
+            var nzz = shape.at(p.x, p.y, p.z + e) - shape.at(p.x, p.y, p.z - e)
             val length = max(1e-9, sqrt(nxx * nxx + nyy * nyy + nzz * nzz))
             nxx /= length
             nyy /= length
@@ -461,13 +506,16 @@ object Sculpt {
     /** The two nearest bones, and how much the first one counts. */
     private fun weights(p: Vec3, bones: List<Int>): Triple<Int, Int, Double> {
         if (bones.size == 1) return Triple(bones[0], bones[0], 1.0)
-        val near = bones.map { it to toBone(p, it) }.sortedBy { it.second }
-        val nearest = near[0]
-        val joined = near.drop(1).firstOrNull {
-            Bone.entries[it.first].parent == nearest.first || Bone.entries[nearest.first].parent == it.first
-        } ?: return Triple(nearest.first, nearest.first, 1.0)
-        val gap = joined.second - nearest.second
-        return Triple(nearest.first, joined.first, 1 - .5 * exp(-gap / .030))
+        val far = DoubleArray(bones.size) { toBone(p, bones[it]) }
+        var nearest = 0
+        for (i in far.indices) if (far[i] < far[nearest]) nearest = i
+        var joined = -1
+        for (i in far.indices) {
+            val neighbours = Bone.entries[bones[i]].parent == bones[nearest] || Bone.entries[bones[nearest]].parent == bones[i]
+            if (i != nearest && neighbours && (joined < 0 || far[i] < far[joined])) joined = i
+        }
+        if (joined < 0) return Triple(bones[nearest], bones[nearest], 1.0)
+        return Triple(bones[nearest], bones[joined], 1 - .5 * exp(-(far[joined] - far[nearest]) / .030))
     }
 
     private fun toBone(p: Vec3, bone: Int): Double {
