@@ -187,7 +187,7 @@ for (const [computer, sound] of [
 
 /** The browser's clock for pictures, moved by hand: each one says that it came `pace.late` milliseconds after the one before. */
 const byHand = (late: number) => `window.pace = { late: ${late}, shown: 0 }; let now = 0
-  window.requestAnimationFrame = run => window.setTimeout(() => { now = Math.max(now, performance.now()) + pace.late; pace.shown++; run(now) }, 0)`
+  window.requestAnimationFrame = run => window.setTimeout(() => { now = (now || performance.now()) + pace.late; pace.shown++; run(now) }, 0)`
 type Pace = { pace: { late: number; shown: number } }
 const scale = (page: Page) => page.evaluate(() => window.offScript.scale())
 

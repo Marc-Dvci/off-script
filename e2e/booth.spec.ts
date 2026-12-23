@@ -139,6 +139,6 @@ test('the orders of two windows wait side by side, and the line\'s window leaves
   await stage(next, booth)
   await expect.poll(async () => {
     const ledger = await (await next.request.get(`${booth.address}/booth/ledger`)).json()
-    return [ledger.board.credits.map((it: { name: string }) => it.name).join(), ledger.settings.event]
+    return [ledger.board.credits.map((it: { name: string }) => it.name).join(), ledger.settings?.event]
   }).toEqual(['TWO', 'Main hall'])
 })

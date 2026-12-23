@@ -85,7 +85,6 @@ internal object G {
     const val DYNAMIC_DRAW = 0x88E8
     const val VERTEX_SHADER = 0x8B31
     const val FRAGMENT_SHADER = 0x8B30
-    const val COMPILE_STATUS = 0x8B81
     const val LINK_STATUS = 0x8B82
     const val FRAMEBUFFER = 0x8D40
     const val READ_FRAMEBUFFER = 0x8CA8
