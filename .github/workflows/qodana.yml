@@ -3,10 +3,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  public:
 permissions:
   contents: read
 jobs:
   qodana:
+    if: github.event.repository.visibility == 'public' || github.event_name == 'workflow_dispatch'
     name: JetBrains Qodana for JVM
     runs-on: ubuntu-latest
     timeout-minutes: 25

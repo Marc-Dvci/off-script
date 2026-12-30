@@ -6,10 +6,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  public:
 permissions:
   contents: read
 jobs:
   kotlin:
+    if: github.event.repository.visibility == 'public' || github.event_name == 'workflow_dispatch'
     name: Style, rules, server
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -38,6 +40,7 @@ jobs:
             booth/build/libs/off-script-booth.jar
           retention-days: 3
   browser:
+    if: github.event.repository.visibility == 'public' || github.event_name == 'workflow_dispatch'
     name: The game in a browser
     needs: kotlin
     runs-on: ubuntu-latest

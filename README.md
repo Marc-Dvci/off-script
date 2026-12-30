@@ -8,6 +8,8 @@
 
 **A 45-second arcade game for the Cloud9 booth. A machine learns your habits and writes your next move before you make it. Go off script.**
 
+**[Play it in the browser](https://marc-dvci.github.io/off-script/?view=both)**: three keys, both screens, nothing to install.
+
 ![Both screens of the game. On the dark stage a performer leaps to the left while a spotlight lands on a pale copy of them in the middle, crossed out in red. On the white page beside it, the machine's lines are typed out, and the wrong ones are corrected in red pencil.](docs/both-screens.jpg)
 
 I peaked Grandmaster in League of Legends solo queue as a Nautilus one-trick. If I can read which way you dodge, you are dead when I hit level 2. This game trains the other side of that.
@@ -18,7 +20,7 @@ I peaked Grandmaster in League of Legends solo queue as a Nautilus one-trick. If
 | Controls | Three keys, three arcade buttons, a gamepad or a finger |
 | Built with | Kotlin Multiplatform 2.5, Junie and Qodana: one set of rules, compiled for the browser and for the booth server |
 | Measured | The machine wrote 46% of the moves of 124 people playing rock, paper, scissors, and 49% once it had seen 25 of them. Luck writes 33% |
-| Runs | In a browser, or offline at a booth from one 3 MB file |
+| Runs | [In a browser](https://marc-dvci.github.io/off-script/), or offline at a booth from one 3 MB file |
 
 [See it](#see-it) · [Run it](#run-it) · [How it reads you](#how-it-reads-you) · [JetBrains tools](#jetbrains-tools) · [At a booth](#at-a-booth) · [Evidence](#evidence)
 
@@ -65,6 +67,8 @@ The run ends on your own page: every line, every correction, the score, and a ha
 ![The last page of a run with its red corrections, the score and the letters being chosen.](docs/sign.gif)
 
 ## Run it
+
+The quickest way is [in your browser](https://marc-dvci.github.io/off-script/?view=both), with nothing to install.
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Marc-Dvci/off-script?quickstart=1)
 
